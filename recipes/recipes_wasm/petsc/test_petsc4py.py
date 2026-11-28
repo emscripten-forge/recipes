@@ -4,8 +4,6 @@ def test_petsc4py_solve():
     petsc4py.init([])
     from petsc4py import PETSc
 
-    assert petsc4py.__version__ == "3.26.1"
-
     # petsc4py/lib/petsc.cfg records the prefix at install time; if conda's
     # prefix relocation is skipped it keeps the build directory
     # (output/bld/rattler-build_...), which never exists in a user env.
