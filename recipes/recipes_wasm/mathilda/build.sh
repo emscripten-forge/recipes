@@ -1,0 +1,8 @@
+#!/bin/bash
+
+export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+
+MATHILDA_MAKE_FLAGS="CC=emcc SYSTEM_PREFIX=\"$PREFIX\" PREFIX=\"$PREFIX\""
+
+eval make -j${CPU_COUNT} $MATHILDA_MAKE_FLAGS all lib
+eval make $MATHILDA_MAKE_FLAGS install
