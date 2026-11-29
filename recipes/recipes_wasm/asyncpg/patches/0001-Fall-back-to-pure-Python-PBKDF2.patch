@@ -5,18 +5,20 @@ Subject: [PATCH] Fall back to a pure-Python PBKDF2 when hashlib.pbkdf2_hmac is
  missing
 
 ---
- asyncpg/protocol/scram.pyx | 11 ++++++++++-
- 1 file changed, 10 insertions(+), 1 deletion(-)
+ asyncpg/protocol/scram.pyx | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
 
 diff --git a/asyncpg/protocol/scram.pyx b/asyncpg/protocol/scram.pyx
 index 0ce3093..af1f0d2 100644
 --- a/asyncpg/protocol/scram.pyx
 +++ b/asyncpg/protocol/scram.pyx
-@@ -241,7 +241,16 @@ cdef class SCRAMAuthentication:
+@@ -241,7 +241,17 @@ cdef class SCRAMAuthentication:
          # hashlib.pbkdf2_hmac is PBKDF2-HMAC-SHA256: the same output as the
          # Python loop this replaces, computed in C.  SHA-256 is hardcoded
          # because SCRAM-SHA-256 is the only method this class supports.
 -        return hashlib.pbkdf2_hmac("sha256", p, s, iterations)
++        if iterations <= 0:
++            raise ValueError("iteration value must be greater than 0.")
 +        if hasattr(hashlib, "pbkdf2_hmac"):
 +            return hashlib.pbkdf2_hmac("sha256", p, s, iterations)
 +        # hashlib.pbkdf2_hmac needs OpenSSL, which is not available in
