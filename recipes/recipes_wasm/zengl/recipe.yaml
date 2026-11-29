@@ -9,6 +9,8 @@ package:
 source:
   url: https://files.pythonhosted.org/packages/source/z/zengl/zengl-${{ version }}.tar.gz
   sha256: 1c748c90989e9989dc256b0c3a70e53d271a4aba7546f42221c0f21227e17d9c
+  patches:
+  - patches/0001-adapt-webgl-loader-to-pyjs.patch
 
 build:
   number: 0
@@ -26,6 +28,7 @@ requirements:
   - setuptools
   run:
   - python
+  - pyjs >=4.3.0
 
 tests:
 - script: pytester
@@ -42,6 +45,27 @@ tests:
   requirements:
     build:
     - generic-testing
+
+- script: |
+    playwright install chromium
+    pyjs_code_runner run script \
+      browser-main \
+      --conda-env "$PREFIX" \
+      --mount "$(pwd):/zengl_tests" \
+      --script test_zengl_browser.py \
+      --work-dir /zengl_tests \
+      --headless \
+      --async-main \
+      --no-cache
+  requirements:
+    build:
+    - nodejs
+    - playwright
+    - playwright-python
+    - pyjs_code_runner >=3.2.0
+  files:
+    recipe:
+    - test_zengl_browser.py
 about:
   homepage: https://github.com/szabolcsdombi/zengl/
   license: MIT
