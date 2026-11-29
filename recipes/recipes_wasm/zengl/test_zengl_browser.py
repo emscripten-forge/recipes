@@ -1,5 +1,5 @@
-import zengl
+async def main():
+    import zengl
 
-
-context = zengl.context()
-assert context is not None
+    context = zengl.context()
+    assert context is not None
