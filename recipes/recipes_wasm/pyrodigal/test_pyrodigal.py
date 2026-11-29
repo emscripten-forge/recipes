@@ -21,3 +21,9 @@ def test_pyrodigal_gene_finder():
         "RSKYCTSSMTSGTELIIMS*"
     )
     assert genes[0].translate() == prot
+
+
+def test_pyrodigal_cli_import():
+    import pyrodigal.cli
+
+    assert callable(pyrodigal.cli.argument_parser)
