@@ -23,6 +23,12 @@ def test_phispy_submodules_import():
     import PhiSpyRepeatFinder  # noqa: F401
 
 
+def test_bcbio_gff_is_available():
+    from BCBio import GFF
+
+    assert callable(GFF.GFFParser)
+
+
 def test_repeat_finder_detects_repeat():
     import PhiSpyRepeatFinder
 
