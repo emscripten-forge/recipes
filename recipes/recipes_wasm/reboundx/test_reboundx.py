@@ -1,7 +1,9 @@
 def test_import_reboundx():
+    from importlib.metadata import version
+
     import reboundx
 
-    assert reboundx.__version__ == "5.1.0"
+    assert reboundx.__version__ == version("reboundx")
 
 
 def test_modifymass():
