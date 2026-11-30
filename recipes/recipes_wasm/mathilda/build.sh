@@ -1,5 +1,7 @@
 #!/bin/bash
 
+sed -i.bak 's/-std=c99/-std=gnu99/' makefile
+
 export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 
 MATHILDA_MAKE_FLAGS="CC=emcc SYSTEM_PREFIX=\"$PREFIX\" PREFIX=\"$PREFIX\""
