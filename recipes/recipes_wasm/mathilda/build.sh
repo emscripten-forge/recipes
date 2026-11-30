@@ -1,6 +1,5 @@
 #!/bin/bash
 
-sed -i.bak 's/-std=c99/-std=gnu99/' makefile
 sed -i.bak 's/-Werror=unused-function/-DFE_OVERFLOW=0/' makefile
 sed -i.bak 's/-Wl,--no-undefined//' makefile
 sed -i.bak 's/-lreadline/-lreadline -lncurses/' makefile
