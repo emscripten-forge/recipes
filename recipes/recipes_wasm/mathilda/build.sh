@@ -11,3 +11,5 @@ MATHILDA_MAKE_FLAGS="CC=emcc SYSTEM_PREFIX=\"$PREFIX\" PREFIX=\"$PREFIX\" USE_RE
 
 eval make -j${CPU_COUNT} $MATHILDA_MAKE_FLAGS all
 eval make $MATHILDA_MAKE_FLAGS install
+
+rm -f "$PREFIX"/lib/libmathilda*.so*
