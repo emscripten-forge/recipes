@@ -7,7 +7,7 @@ sed -i.bak 's/-lreadline/-lreadline -lncurses/' makefile
 
 export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 
-MATHILDA_MAKE_FLAGS="CC=emcc SYSTEM_PREFIX=\"$PREFIX\" PREFIX=\"$PREFIX\" USE_READLINE=0"
+MATHILDA_MAKE_FLAGS="CC=emcc SYSTEM_PREFIX=\"$PREFIX\" PREFIX=\"$PREFIX\" USE_READLINE=0 USE_THREADS=0"
 
 eval make -j${CPU_COUNT} $MATHILDA_MAKE_FLAGS all
 eval make $MATHILDA_MAKE_FLAGS install
