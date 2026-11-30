@@ -1,7 +1,7 @@
 #!/bin/bash
 
 sed -i.bak 's/-std=c99/-std=gnu99/' makefile
-sed -i.bak 's/-Werror=unused-function//' makefile
+sed -i.bak 's/-Werror=unused-function/-DFE_OVERFLOW=0/' makefile
 
 export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 
