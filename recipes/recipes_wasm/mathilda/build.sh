@@ -1,6 +1,7 @@
 #!/bin/bash
 
 sed -i.bak 's/-std=c99/-std=gnu99/' makefile
+sed -i.bak 's/-Werror=unused-function//' makefile
 
 export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 
