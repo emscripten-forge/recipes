@@ -5,7 +5,7 @@ import tempfile
 import os
 
 from .rattler_build import build_with_rattler, BuildTimeoutError
-from .upload import extract_pkg_info, PKG_EXTENSIONS
+from .upload import extract_pkg_info
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -14,7 +14,7 @@ import fnmatch
 import shutil
 import sys
 from ruamel.yaml import YAML
-from .constants import RECIPES_EMSCRIPTEN_DIR, TO_MIGRATE_RECIPES_EMSCRIPTEN_DIR
+from .constants import RECIPES_EMSCRIPTEN_DIR, TO_MIGRATE_RECIPES_EMSCRIPTEN_DIR, PKG_EXTENSIONS
 import contextlib
 from collections import defaultdict
 from pprint import pprint

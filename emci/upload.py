@@ -6,8 +6,6 @@ from pathlib import Path
 import yaml
 from .constants import DEFAULT_EMSCRIPTEN_FORGE_CHANNEL
 
-PKG_EXTENSIONS = (".conda", ".tar.bz2")
-
 
 @contextlib.contextmanager
 def extract_pkg_info(pkg_file):
