@@ -5,6 +5,7 @@ import tempfile
 import os
 
 from .rattler_build import build_with_rattler, BuildTimeoutError
+from .upload import extract_pkg_info, PKG_EXTENSIONS
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -113,19 +114,9 @@ def migrate_recipe(recipe_dir, output_dir):
     with open(recipe_file, "w") as file:
         yaml.dump(recipe, file)
 
-@contextlib.contextmanager
-def extract_pkg(pkg_path):
-    with TemporaryDirectory() as temp_dir:
-        with tarfile.open(pkg_path, mode="r:*") as tar:
-            tar.extractall(temp_dir)
-        yield Path(temp_dir)
-
-
-
-
 def build_with_rattler_wrapper(*args, **kwargs):
     try:
-        ret = build_with_rattler(*args, **kwargs,  format='tar-bz2', log_style='simple', continue_on_failure=True)
+        ret = build_with_rattler(*args, **kwargs, log_style='simple', continue_on_failure=True)
         return ret
     except BuildTimeoutError:
         print("Build timed out, continuing with other recipes...")
@@ -206,7 +197,7 @@ def iterate_pkg_files(path):
     if not path.exists():
         return
     for pkg_file in path.iterdir():
-        if pkg_file.is_file() and str(pkg_file).endswith(".tar.bz2"):
+        if pkg_file.is_file() and str(pkg_file).endswith(PKG_EXTENSIONS):
             yield pkg_file
 
 
@@ -232,7 +223,7 @@ def cluster_recipes(filtered_to_migrate_dir, output_dir, target_platform, pkg_to
     for pkg_file in iterate_pkg_files(target_output_dir):
 
         logger.info(f"Processing package file: {pkg_file}")
-        with extract_pkg(pkg_file) as extract_pkg_dir:
+        with extract_pkg_info(pkg_file) as extract_pkg_dir:
             recipe_yaml = (Path(extract_pkg_dir) / "info" / "recipe"/"recipe.yaml").read_text()
             recipe_hash = sha256(recipe_yaml.encode("utf-8")).hexdigest()
             if recipe_hash not in pkg_to_recipe_dir:
