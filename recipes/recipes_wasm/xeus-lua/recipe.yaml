@@ -1,5 +1,5 @@
 context:
-  version: 0.11.1
+  version: 0.12.0
 
 package:
   name: xeus-lua
@@ -7,11 +7,10 @@ package:
 
 source:
   url: https://github.com/jupyter-xeus/xeus-lua/archive/refs/tags/${{ version }}.tar.gz
-  sha256: 5d2b9cc08f99c6110b550ed026255c200b790c608695ff5d58f676dc088de1fd
-  patches:
-  - patches/0001_use_shared_deps.patch
+  sha256: f32fb8e92be8b693a3fd650efdb52bc33f0a9b8ad866448d2131b0770cd6492f
+
 build:
-  number: 1
+  number: 0
 
 requirements:
   build:
@@ -23,20 +22,7 @@ requirements:
   - nlohmann_json
   - xeus >=6.2,<7
   - xeus-lite-static
-  - xcanvas >=0.8,<0.9
-  - xwidgets >=0.31,<0.32
 
-about:
-  license: BSD-3-Clause
-  license_family: BSD-3
-  license_file: LICENSE
-  summary: xeus-lua
-  homepage: https://github.com/jupyter-xeus/xeus-lua
-extra:
-  recipe-maintainers:
-  - DerThorsten
-  - martinRenou
-  - JohanMabille
 tests:
 - script:
   - test -f $PREFIX/bin/xlua.wasm
@@ -48,3 +34,27 @@ tests:
   requirements:
     build:
     - generic-testing
+# start the kernel and run the lua files in node and in a browser
+- script: xeus-tester
+  files:
+    recipe:
+    - xeus_test_core.lua
+    - xeus_test_ilua.lua
+    - xeus_test_widgets.lua
+  requirements:
+    build:
+    - xeus-tester
+    - playwright  # also run xeus-tester tests in a browser
+
+about:
+  license: BSD-3-Clause
+  license_family: BSD-3
+  license_file: LICENSE
+  summary: Jupyter kernel for Lua
+  homepage: https://github.com/jupyter-xeus/xeus-lua
+
+extra:
+  recipe-maintainers:
+  - DerThorsten
+  - martinRenou
+  - JohanMabille
