@@ -77,9 +77,16 @@ function readCondaMeta(prefix) {
 /**
  * Return the name of the xeus kernel package, which is the xeus-<language> package with exactly one
  * dash in its name. This excludes support packages such as xeus-python-shell.
+ *
+ * xeus-pywrap is not a kernel itself but the executable of kernels written in Python (such as
+ * xeus-shakespearelang), which depend on it and only add a kernel spec and a Python module. If
+ * such a kernel is present it is the kernel, and xeus-runner takes the executable from xeus-pywrap.
  */
 function findKernel(records) {
-  const kernels = records.map((r) => r.name).filter((name) => /^xeus-[^-]+$/.test(name));
+  let kernels = records.map((r) => r.name).filter((name) => /^xeus-[^-]+$/.test(name));
+  if (kernels.length > 1) {
+    kernels = kernels.filter((name) => name !== 'xeus-pywrap');
+  }
   if (kernels.length !== 1) {
     fail(`expected one xeus kernel package in test requirements, found: [${kernels.join(', ')}]`);
   }
