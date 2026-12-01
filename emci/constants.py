@@ -19,7 +19,9 @@ if CONDA_PREFIX is None:
 CONDA_BLD_DIR = os.path.join(CONDA_PREFIX, "conda-bld")
 Path(CONDA_BLD_DIR).mkdir(exist_ok=True)
 
-DEFAULT_EMSCRIPTEN_FORGE_CHANNEL = "emscripten-forge-bot/emscripten-forge-6x"
+DEFAULT_EMSCRIPTEN_FORGE_CHANNEL = "emscripten-forge/6x"
+
+PKG_EXTENSIONS = (".conda", ".tar.bz2")
 
 
 BUILD_FOR_ARCH_DEFAULT_VALUES = {

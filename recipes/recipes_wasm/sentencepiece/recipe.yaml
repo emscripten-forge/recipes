@@ -1,0 +1,79 @@
+context:
+  name: sentencepiece
+  version: 0.2.3
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/google/sentencepiece/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: aeabf9b2ae1a77cda6e721ab1fb9f6e44b8ba4ddb8d7343dc5b02aec70fab324
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+  # protoc must match the libprotobuf-static runtime in host
+  - libprotobuf 7.36.*
+  host:
+  - libabseil-static
+  - libprotobuf-static
+  run:
+  - ${{ pin_compatible('libabseil-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('libprotobuf-static', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- package_contents:
+    lib:
+    - libsentencepiece.a
+    include:
+    - sentencepiece_processor.h
+    - sentencepiece_trainer.h
+    files:
+    - lib/cmake/sentencepiece/sentencepieceConfig.cmake
+    - lib/cmake/sentencepiece/sentencepieceConfigVersion.cmake
+- script:
+  - build_tests.sh
+  requirements:
+    build:
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+  files:
+    recipe:
+    - build_tests.sh
+    - tests/
+# 0.2.2 adds a ThreadPool (ParallelEncode) backed by std::thread, so the
+# archive carries pthread symbols even though nothing is built with -pthread.
+# The regular processor API does not create threads unless ParallelEncode is
+# used explicitly.
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/google/sentencepiece
+  license: Apache-2.0
+  license_family: Apache
+  license_file: LICENSE
+  summary: Unsupervised text tokenizer for Neural Network-based text generation
+  description: |
+    SentencePiece is an unsupervised text tokenizer and detokenizer mainly for
+    Neural Network-based text generation systems where the vocabulary size is
+    predetermined prior to the neural model training. It implements subword
+    units (BPE and unigram language model) with the extension of direct training
+    from raw sentences.
+  documentation: https://github.com/google/sentencepiece
+  repository: https://github.com/google/sentencepiece
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
