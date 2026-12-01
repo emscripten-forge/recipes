@@ -6,7 +6,10 @@
 //   target_platform: platform of the test environment, e.g. emscripten-wasm32.
 // Every file in the current directory is a test file to run in the kernel.
 //
-// Usage: xeus-tester [--shim <name>]...
+// Usage: xeus-tester [--kernel <name>] [--shim <name>]...
+// The kernel is the single xeus-<language> package of the test environment. Use `--kernel <name>` to
+// name the kernel package instead; this is needed if there is more than one, as for kernels based on
+// xeus-pywrap (e.g. `--kernel xeus-shakespearelang`: the environment also has xeus-pywrap).
 // By default each test file is run directly as one cell. Use `--shim <name>` to run the test files
 // using a shim instead, such as `--shim pytest`; see SHIMS below. `--shim` can be repeated to apply
 // multiple shims in the order given.
@@ -77,20 +80,28 @@ function readCondaMeta(prefix) {
 /**
  * Return the name of the xeus kernel package, which is the xeus-<language> package with exactly one
  * dash in its name. This excludes support packages such as xeus-python-shell.
- *
- * xeus-pywrap is not a kernel itself but the executable of kernels written in Python (such as
- * xeus-shakespearelang), which depend on it and only add a kernel spec and a Python module. If
- * such a kernel is present it is the kernel, and xeus-runner takes the executable from xeus-pywrap.
+ * Used if the kernel is not given with `--kernel <name>`.
  */
 function findKernel(records) {
-  let kernels = records.map((r) => r.name).filter((name) => /^xeus-[^-]+$/.test(name));
-  if (kernels.length > 1) {
-    kernels = kernels.filter((name) => name !== 'xeus-pywrap');
-  }
+  const kernels = records.map((r) => r.name).filter((name) => /^xeus-[^-]+$/.test(name));
   if (kernels.length !== 1) {
-    fail(`expected one xeus kernel package in test requirements, found: [${kernels.join(', ')}]`);
+    fail(
+      `expected one xeus kernel package in test requirements, found: [${kernels.join(', ')}]; ` +
+        'use --kernel <name> to say which one to test',
+    );
   }
   return kernels[0];
+}
+
+/**
+ * Check that the kernel package `name` given with `--kernel <name>` is installed in the test
+ * environment, and return it.
+ */
+function checkKernel(name, records) {
+  if (!records.some((r) => r.name === name)) {
+    fail(`kernel package '${name}' given with --kernel is not in the test requirements`);
+  }
+  return name;
 }
 
 /**
@@ -349,21 +360,35 @@ if ret != 0:
 ];
 
 /**
- * Return an array of the shims requested by the command-line arguments `args`, in the order given.
+ * Parse the command-line arguments `args`. Returns the name of the kernel package given with
+ * `--kernel <name>` (undefined if not given) and an array of the shims requested with
+ * `--shim <name>`, in the order given.
  */
-function findShims(args) {
+function parseArgs(args) {
+  const usage = 'usage: xeus-tester [--kernel <name>] [--shim <name>]...';
+  let kernel;
   const shims = [];
   for (let i = 0; i < args.length; i += 2) {
-    if (args[i] !== '--shim' || i + 1 >= args.length) {
-      fail('usage: xeus-tester [--shim <name>]...');
+    if (i + 1 >= args.length) {
+      fail(usage);
     }
-    const shim = SHIMS.find((s) => s.name === args[i + 1]);
-    if (shim === undefined) {
-      fail(`unknown shim '${args[i + 1]}', expected one of: ${SHIMS.map((s) => s.name).join(', ')}`);
+    const value = args[i + 1];
+    if (args[i] === '--kernel') {
+      if (kernel !== undefined) {
+        fail(`--kernel given more than once; ${usage}`);
+      }
+      kernel = value;
+    } else if (args[i] === '--shim') {
+      const shim = SHIMS.find((s) => s.name === value);
+      if (shim === undefined) {
+        fail(`unknown shim '${value}', expected one of: ${SHIMS.map((s) => s.name).join(', ')}`);
+      }
+      shims.push(shim);
+    } else {
+      fail(usage);
     }
-    shims.push(shim);
   }
-  return shims;
+  return { kernel, shims };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -415,9 +440,9 @@ const packageName = getEnv('PKG_NAME');
 const platform = getEnv('target_platform');
 
 const records = readCondaMeta(prefix);
-const kernel = findKernel(records);
+const { kernel: kernelArg, shims } = parseArgs(process.argv.slice(2));
+const kernel = kernelArg !== undefined ? checkKernel(kernelArg, records) : findKernel(records);
 const testFiles = findTestFiles();
-const shims = findShims(process.argv.slice(2));
 const useBrowser = existsSync(path.join(PLAYWRIGHT_DIR, 'index.mjs'));
 
 log(`Package under test: ${packageName}`);
