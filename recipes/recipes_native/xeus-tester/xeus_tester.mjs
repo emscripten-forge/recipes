@@ -417,13 +417,13 @@ function parseArgs(args) {
  */
 async function runTest(mode, testFile, shims) {
   const name = `${testFile}, ${mode.name}`;
-  log(`Running ${name}`);
   const start = performance.now();
   const source = readFileSync(testFile, 'utf8');
   let cells = [source];
   for (const shim of shims) {
     cells = shim.cells(testFile, cells);
   }
+  log(`Running ${name}, ${cells.length} ${cells.length === 1 ? 'cell' : 'cells'}`);
   const ret = await mode.execute(cells);
   if (ret.stdout) {
     console.log(ret.stdout.trimEnd());
