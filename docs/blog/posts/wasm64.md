@@ -11,7 +11,7 @@
 :class: banner dark-light
 ```
 
-We are excited to announce that emscripten-forge has migrated from **4x** to **6x**. The distribution is now built with **Emscripten v6.0**, and packages are available for both the `emscripten-wasm64` and `emscripten-wasm32` platforms.
+We are excited to announce that emscripten-forge has migrated from **4x** to **6x**. The distribution is now built with **Emscripten v6.0.8**, and packages are available for both the `emscripten-wasm64` and `emscripten-wasm32` platforms.
 
 ## New Channel Names
 
