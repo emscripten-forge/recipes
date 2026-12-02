@@ -171,11 +171,10 @@ For **normal shared library** packages:
 
 - `WASM_BIGINT` is not needed anymore.
 - Explicit `-sSIDE_MODULE=1` is not needed anymore; the compiler respects `-shared` properly.
-- Delete `overwriteProp.cmake` / `overwriteProps.cmake` from the recipe directory, and remove any `-DCMAKE_PROJECT_INCLUDE=...` that pointed at it.
 
 ## CMake
 
-Remove any `overwriteProp.cmake` from the recipe directory. Pass `${CMAKE_ARGS}` instead; the compiler activation already sets the necessary cross-compilation bits:
+Delete `overwriteProp.cmake` / `overwriteProps.cmake` from the recipe directory, and remove any `-DCMAKE_PROJECT_INCLUDE=...` that pointed at it. Pass `${CMAKE_ARGS}` instead; the compiler activation already sets the necessary cross-compilation bits:
 
 ```bash
 emcmake cmake ${CMAKE_ARGS} -S . -B build \
