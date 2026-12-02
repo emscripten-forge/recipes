@@ -12,7 +12,7 @@ When migrating a recipe:
 2. Align package names with conda-forge.
 3. Split static and shared libraries into separate outputs/packages.
 4. Add `generic-testing`.
-5. For shared libraries: add `run_exports` and ship unversioned `.so` files.
+5. For shared libraries: add `run_exports`.
 6. For `*-static` consumers: use `pin_compatible` and ensure `variant.yaml` pins exist.
 7. Drop obsolete `SIDE_MODULE` / `WASM_BIGINT` workarounds for normal shared libraries.
 8. Use `${CMAKE_ARGS}` for CMake builds.
@@ -65,7 +65,6 @@ Some packages may need `generic-testing --allow-pthread` when ABI stubs trip the
 
 - Packages that ship shared libraries must declare `run_exports`.
 - On 6x, `-shared` / `BUILD_SHARED_LIBS=ON` produces real shared libraries. On 4x, `-shared` without `-sSIDE_MODULE=1` was often ignored.
-- Do **not** ship versioned shared libraries (`libfoo.so.N`). Use an unversioned SONAME (`libfoo.so`). Package content tests can assert `not_exists: '**/*.so.*'`.
 
 Example `run_exports` pattern:
 
