@@ -173,8 +173,6 @@ For **normal shared library** packages:
 - Explicit `-sSIDE_MODULE=1` is not needed anymore; the compiler respects `-shared` properly.
 - Delete `overwriteProp.cmake` / `overwriteProps.cmake` from the recipe directory, and remove any `-DCMAKE_PROJECT_INCLUDE=...` that pointed at it.
 
-Python extension modules and other true side modules may still need `SIDE_MODULE` / `EM_FORGE_SIDE_MODULE_*` until audited. Do not blindly strip those from extension-module recipes.
-
 ## CMake
 
 Remove any `overwriteProp.cmake` from the recipe directory. Pass `${CMAKE_ARGS}` instead; the compiler activation already sets the necessary cross-compilation bits:
