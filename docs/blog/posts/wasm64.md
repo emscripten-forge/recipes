@@ -38,11 +38,11 @@ Emscripten-forge now ships a dedicated [`emscripten-wasm64`](https://prefix.dev/
 
 ### JupyterLite
 
-Open a [wasm64 JupyterLite demo](https://emscripten-forge.github.io/demo-wasm64/) in the browser, no installation required:
+Open a wasm64 JupyterLite demo in the browser, no installation required:
 
 ```{raw} html
 <p align="center">
-  <a href="https://emscripten-forge.github.io/demo-wasm64/">
+  <a href="https://emscripten-forge.github.io/demo-wasm64/" target="_blank" rel="noopener noreferrer">
     <img alt="jupyterlite-badge" src="https://jupyterlite.rtfd.io/en/latest/_static/badge.svg">
   </a>
 </p>
