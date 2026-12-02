@@ -15,9 +15,9 @@ We are excited to announce that emscripten-forge has migrated from **4x** to **6
 
 ## New Channel Names
 
-Channel names are now shorter and easier to use. The 6x channel moved from `emscripten-forge-bot/emscripten-forge-6x` to [`emscripten-forge/6x`](https://prefix.dev/channels/@emscripten-forge/6x).
+Channel names are now shorter and easier to use. The 4x channel moved from `emscripten-forge-bot/emscripten-forge-4x` to [`emscripten-forge/4x`](https://prefix.dev/channels/@emscripten-forge/4x).
 
-Moving forward, all new packages and updates will land on the 6x channel. The [`emscripten-forge/4x`](https://prefix.dev/channels/@emscripten-forge/4x) channel will continue to remain available for existing users, but it is no longer the place for ongoing development.
+Moving forward, all new packages and updates will land on the [`emscripten-forge/6x`](https://prefix.dev/channels/@emscripten-forge/6x) channel. The [`emscripten-forge/4x`](https://prefix.dev/channels/@emscripten-forge/4x) channel will continue to remain available for existing users, but it is no longer the place for ongoing development.
 
 | Platform \ Channel | [`emscripten-forge/4x`](https://prefix.dev/channels/@emscripten-forge/4x) | [`emscripten-forge/6x`](https://prefix.dev/channels/@emscripten-forge/6x) (latest) |
 | --- | --- | --- |
