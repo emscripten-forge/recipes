@@ -15,15 +15,15 @@ Package pins are specified as:
 ```yaml
 # ...
 numpy:
-  - '2.5'
+- '2.5'
 openblas:
-  - 0.3.*
+- 0.3.*
 openssl:
-  - 3.5
+- 3.5
 zlib:
-  - 1.3
+- 1.3
 zlib-static:
-  - 1.3
+- 1.3
 # ...
 ```
 
@@ -59,8 +59,8 @@ When a key lists more than one value, rattler-build builds one package variant f
 
 ```yaml
 r_base:
-  - 4.5.3
-  - 4.6.1
+- 4.5.3
+- 4.6.1
 ```
 
 A recipe that depends on `r_base` without a hard-coded version then expands into two builds:
@@ -81,19 +81,19 @@ The `variant.yaml` file sets the emscripten and flang compiler versions used by 
 
 ```yaml
 c_compiler_version:
-  - if: emscripten
-    then:
-      - 6.0.8
+- if: emscripten
+  then:
+  - 6.0.8
 
 cxx_compiler_version:
-  - if: emscripten
-    then:
-      - 6.0.8
+- if: emscripten
+  then:
+  - 6.0.8
 
 fortran_compiler_version:
-  - if: emscripten
-    then:
-      - 23.1
+- if: emscripten
+  then:
+  - 23.1
 ```
 
 See the full entries in [`variant.yaml`](https://github.com/emscripten-forge/recipes/blob/emscripten-6x/variant.yaml).
