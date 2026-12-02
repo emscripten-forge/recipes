@@ -11,7 +11,9 @@ The recipes repository not only stores the recipe files for multiple packages, b
 
 Browse available packages on [prefix.dev](https://prefix.dev/):
 - [emscripten-forge/6x](https://prefix.dev/channels/@emscripten-forge/6x) (latest)
+- [emscripten-forge/6x-experimental](https://prefix.dev/channels/@emscripten-forge/6x-experimental)
 - [emscripten-forge/4x](https://prefix.dev/channels/@emscripten-forge/4x)
+- [emscripten-forge/4x-experimental](https://prefix.dev/channels/@emscripten-forge/4x-experimental)
 
 ```{admonition} Community project
 Emscripten-forge strives to be a community project, shaped by its active individual and organizational supporters. Anyone can participate in the decision-making process openly through GitHub. See [Get Involved](project/get_involved.md) to learn how to participate as an individual or organisation.
