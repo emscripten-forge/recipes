@@ -55,7 +55,7 @@ Create a **wasm32** environment from the 6x channel:
 ```bash
 micromamba create -n forge-6x-wasm32 \
     --platform=emscripten-wasm32 \
-    -c https://repo.prefix.dev/emscripten-forge/6x \
+    -c https://prefix.dev/emscripten-forge/6x \
     -c conda-forge \
     --yes \
     xeus-python scipy
