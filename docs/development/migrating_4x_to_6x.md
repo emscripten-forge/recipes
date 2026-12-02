@@ -17,7 +17,7 @@ When migrating a recipe:
 7. Drop obsolete `SIDE_MODULE` / `WASM_BIGINT` workarounds for normal shared libraries.
 8. Remove any `overwriteProp.cmake` from the recipe directory and use `${CMAKE_ARGS}` for CMake builds.
 9. Update Fortran deps from `libflang` to `libflang-rt-static` where needed.
-10. For `noarch: python`, adopt the `python_min` host/run pattern.
+10. For `noarch: python`, adopt the `python_min` build/host/run pattern.
 
 ## Directory structure
 
@@ -38,20 +38,20 @@ All packages should include `generic-testing` in addition to any package-specifi
 
 ```yaml
 tests:
-  - script: generic-testing
-    requirements:
-      build:
-        - generic-testing
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
 ```
 
 For `noarch: python` packages, set the target platform explicitly:
 
 ```yaml
 tests:
-  - script: target_platform=${{ host_platform }} generic-testing
-    requirements:
-      build:
-        - generic-testing
+- script: target_platform=${{ host_platform }} generic-testing
+  requirements:
+    build:
+    - generic-testing
 ```
 
 Some packages may need `generic-testing --allow-pthread` when ABI stubs trip the checker even though there is no real pthread activity (see `lxml`).
@@ -71,10 +71,10 @@ Example `run_exports` pattern:
 ```yaml
 requirements:
   build:
-    - ${{ compiler('c') }}
-    - ${{ compiler('cxx') }}
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
   run_exports:
-    - ${{ pin_subpackage('geos', upper_bound='x.x') }}
+  - ${{ pin_subpackage('geos', upper_bound='x.x') }}
 ```
 
 ## Static libraries
@@ -85,22 +85,22 @@ requirements:
 
 ```yaml
 run:
-  - ${{ pin_compatible("libfoo-static", lower_bound='x.x', upper_bound='x.x') }}
+- ${{ pin_compatible("libfoo-static", lower_bound='x.x', upper_bound='x.x') }}
 ```
 
 Concrete example from `lxml`:
 
 ```yaml
 host:
-  - libiconv-static
-  - libxml2-static
-  - libxslt-static
-  - zlib-static
+- libiconv-static
+- libxml2-static
+- libxslt-static
+- zlib-static
 run:
-  - ${{ pin_compatible("libiconv-static", lower_bound='x.x', upper_bound='x.x') }}
-  - ${{ pin_compatible("libxml2-static", lower_bound='x.x', upper_bound='x.x') }}
-  - ${{ pin_compatible("libxslt-static", lower_bound='x.x', upper_bound='x.x') }}
-  - ${{ pin_compatible("zlib-static", lower_bound='x.x', upper_bound='x.x') }}
+- ${{ pin_compatible("libiconv-static", lower_bound='x.x', upper_bound='x.x') }}
+- ${{ pin_compatible("libxml2-static", lower_bound='x.x', upper_bound='x.x') }}
+- ${{ pin_compatible("libxslt-static", lower_bound='x.x', upper_bound='x.x') }}
+- ${{ pin_compatible("zlib-static", lower_bound='x.x', upper_bound='x.x') }}
 ```
 
 ## `variant.yaml`
@@ -111,13 +111,13 @@ run:
 
 ```yaml
 zlib:
-  - 1.3
+- 1.3
 zlib-static:
-  - 1.3
+- 1.3
 libzlib:
-  - 1.3
+- 1.3
 libzlib-static:
-  - 1.3
+- 1.3
 ```
 
 ## Wasm64
@@ -140,9 +140,9 @@ Packages that previously depended on `libflang` should depend on `libflang-rt-st
 
 ```yaml
 host:
-  - libflang-rt-static
+- libflang-rt-static
 run:
-  - ${{ pin_compatible('libflang-rt-static', lower_bound='x.x', upper_bound='x.x') }}
+- ${{ pin_compatible('libflang-rt-static', lower_bound='x.x', upper_bound='x.x') }}
 ```
 
 Related packages may also ship as `libflang-rt` / `libflang-rt-headers`; prefer the static runtime for Fortran link deps unless a recipe specifically needs another output.
@@ -163,10 +163,7 @@ requirements:
   - python >=${{ python_min }}
 ```
 
-Also:
-
-- Build against `python =${{ python_min }}` so files land in the matching `lib/pythonX.Y/site-packages`.
-- Do **not** depend on an exact version + build string of other packages from noarch recipes.
+Build against `python =${{ python_min }}` so files land in the matching `lib/pythonX.Y/site-packages`. Do **not** depend on an exact version + build string of other packages from noarch recipes.
 
 ## Flags and shared-library workarounds
 
