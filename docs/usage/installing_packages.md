@@ -1,18 +1,22 @@
 # Installing packages
 
-## Install packages with micromamba
-We recommend using micromamba to install packages from this channel.
-To install micromamba itself, follow the instructions in the [micromamba documentation](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html#micromamba-installation).
+Emscripten-forge packages are hosted on [prefix.dev](https://prefix.dev/groups/emscripten-forge).
 
-To install packages from this channel, use the following command:
+## Install packages with micromamba
+
+[micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html#micromamba-installation) is recommended for installing packages from emscripten-forge.
+
+Add the desired emscripten-forge channel (4x or 6x) to a conda configuration file, or pass it with `--channel` / `-c` when installing packages, e.g.:
 
 ```bash
-micromamba create -n my-channel-name \
+micromamba create -n myenv \
     --platform=emscripten-wasm32 \
-    -c https://repo.prefix.dev/emscripten-forge/4x\
-    -c https://repo.prefix.dev/conda-forge \
+    -c https://prefix.dev/emscripten-forge/6x \
+    -c conda-forge \
     --yes \
     python numpy scipy matplotlib
 ```
 
-All noarch packages are installed from the `conda-forge` channel, all packages compiled for the `emscripten-wasm32` platform are provided via the `emscripten-forge` channel.
+Use `--platform=emscripten-wasm64` for a wasm64 environment.
+
+Noarch packages come from the conda-forge. Packages compiled for `emscripten-wasm32` or `emscripten-wasm64` come from the emscripten-forge.
