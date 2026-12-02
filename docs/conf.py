@@ -39,12 +39,28 @@ _OGP_PAGE_META = {
             "template repository."
         ),
     },
+    "blog/posts/wasm64": {
+        "og:type": "article",
+        "og:image": "https://emscripten-forge.org/_static/og_image_wasm64.png",
+        "og:image:alt": "Emscripten-forge 6x with wasm32 and wasm64",
+        "og:description": (
+            "Emscripten-forge has migrated from 4x to 6x with Emscripten v6.0.8, "
+            "and packages are now available for both emscripten-wasm32 and "
+            "emscripten-wasm64."
+        ),
+    },
 }
 _OGP_PAGE_EXTRA_TAGS = {
     "blog/posts/r_shiny": [
         '<meta property="article:published_time" content="2026-10-09T00:00:00Z" />',
         '<meta property="article:author" content="Isabel Paredes" />',
         '<meta property="article:tag" content="r-lang" />',
+    ],
+    "blog/posts/wasm64": [
+        '<meta property="article:published_time" content="2026-12-02T00:00:00Z" />',
+        '<meta property="article:author" content="Isabel Paredes" />',
+        '<meta property="article:tag" content="compiler" />',
+        '<meta property="article:tag" content="wasm" />',
     ],
 }
 
