@@ -9,6 +9,7 @@ export CONFIG_LDFLAGS="\
     --minify=0 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
+    -sEXPORTED_FUNCTIONS=_main,_raise \
     -sEXPORTED_RUNTIME_METHODS=FS,ENV,PROXYFS,TTY,stringToNewUTF8,writeArrayToMemory \
     -sFORCE_FILESYSTEM=1 \
     -sMODULARIZE=1 \
@@ -16,11 +17,8 @@ export CONFIG_LDFLAGS="\
     -lproxyfs.js \
     "
 
-# -DEMSCRIPTEN=1 no longer needed with git2cpp > 0.0.12
-
 emcmake cmake \
     -Bbuild \
-    -DEMSCRIPTEN=1 \
     -DCMAKE_PREFIX_PATH=$PREFIX \
     -Dlibgit2_DIR=$PREFIX/lib/cmake/libgit2 \
     -Dtermcolor_DIR=$BUILD_PREFIX/lib/cmake/termcolor \
