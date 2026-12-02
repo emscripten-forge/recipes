@@ -33,7 +33,6 @@ development/code_of_conduct
 :maxdepth: 1
 usage/installing_packages
 usage/jupyterlite
-usage/package_server
 usage/qtapp
 usage/java
 ```
