@@ -15,7 +15,7 @@ When migrating a recipe:
 5. For shared libraries: add `run_exports`.
 6. For `*-static` consumers: use `pin_compatible` and ensure `variant.yaml` pins exist.
 7. Drop obsolete `SIDE_MODULE` / `WASM_BIGINT` workarounds for normal shared libraries.
-8. Use `${CMAKE_ARGS}` for CMake builds.
+8. Remove any `overwriteProp.cmake` from the recipe directory and use `${CMAKE_ARGS}` for CMake builds.
 9. Update Fortran deps from `libflang` to `libflang-rt-static` where needed.
 10. For `noarch: python`, adopt the `python_min` host/run pattern.
 
@@ -171,13 +171,13 @@ For **normal shared library** packages:
 
 - `WASM_BIGINT` is not needed anymore.
 - Explicit `-sSIDE_MODULE=1` is not needed anymore; the compiler respects `-shared` properly.
-- Remove `overwriteProp.cmake` / `overwriteProps.cmake` (and any `-DCMAKE_PROJECT_INCLUDE=...` pointing at it) when migrating shared libraries.
+- Delete `overwriteProp.cmake` / `overwriteProps.cmake` from the recipe directory, and remove any `-DCMAKE_PROJECT_INCLUDE=...` that pointed at it.
 
 Python extension modules and other true side modules may still need `SIDE_MODULE` / `EM_FORGE_SIDE_MODULE_*` until audited. Do not blindly strip those from extension-module recipes.
 
 ## CMake
 
-Pass `${CMAKE_ARGS}`. The compiler activation sets the necessary cross-compilation bits:
+Remove any `overwriteProp.cmake` from the recipe directory. Pass `${CMAKE_ARGS}` instead; the compiler activation already sets the necessary cross-compilation bits:
 
 ```bash
 emcmake cmake ${CMAKE_ARGS} -S . -B build \
