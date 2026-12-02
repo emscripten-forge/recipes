@@ -154,15 +154,18 @@ Related packages may also ship as `libflang-rt` / `libflang-rt-headers`; prefer 
 Noarch Python packages relax the Python constraint per [CFEP-25](https://github.com/conda-forge/cfep/blob/main/cfep-25.md). Use:
 
 ```yaml
-host:
+requirements:
+  build:
   - python =${{ python_min }}
-run:
+  host:
+  - python =${{ python_min }}
+  run:
   - python >=${{ python_min }}
 ```
 
 Also:
 
-- Build against `python ${{ python_min }}.*` so files land in the matching `lib/pythonX.Y/site-packages`.
+- Build against `python =${{ python_min }}` so files land in the matching `lib/pythonX.Y/site-packages`.
 - Do **not** depend on an exact version + build string of other packages from noarch recipes.
 
 ## Flags and shared-library workarounds

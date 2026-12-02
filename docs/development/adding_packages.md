@@ -171,12 +171,13 @@ Example recipes:
 If packaging on conda-forge is not possible for some reason, add the recipe here and follow [CFEP-25](https://github.com/conda-forge/cfep/blob/main/cfep-25.md):
 
 ```yaml
-build:
-- python =${{ python_min }}
-host:
-- python =${{ python_min }}
-run:
-- python >=${{ python_min }}
+requirements:
+  build:
+  - python =${{ python_min }}
+  host:
+  - python =${{ python_min }}
+  run:
+  - python >=${{ python_min }}
 ```
 
 Install with the native build Python (cross-python cannot be activated for `target_platform=noarch`), and run generic testing with `target_platform=${{ host_platform }} generic-testing`. See [zarr](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_wasm/zarr).
@@ -309,11 +310,12 @@ Example recipes:
 Packages that need the Flang runtime should depend on `libflang-rt-static` (and pin it with `pin_compatible` when it is a run dependency). See [slicot](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_wasm/slicot).
 
 ```yaml
-build:
-- ${{ compiler('fortran') }}
-- ${{ compiler('c') }}
-host:
-- libflang-rt-static
-run:
-- ${{ pin_compatible('libflang-rt-static', lower_bound='x.x', upper_bound='x.x') }}
+requirements:
+  build:
+  - ${{ compiler('fortran') }}
+  - ${{ compiler('c') }}
+  host:
+  - libflang-rt-static
+  run:
+  - ${{ pin_compatible('libflang-rt-static', lower_bound='x.x', upper_bound='x.x') }}
 ```
