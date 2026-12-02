@@ -23,7 +23,7 @@ Emscripten-forge strives to be a community project, shaped by its active individ
 development/adding_packages
 development/migrating_4x_to_6x
 development/local_builds
-development/conda_build_config
+development/variant_config
 development/troubleshooting
 development/code_of_conduct
 ```
