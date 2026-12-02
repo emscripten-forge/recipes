@@ -16,7 +16,7 @@ pixi run build-emscripten-pkg recipes/recipes_wasm/regex
 
 ## `rattler-build`
 
-We recommend using the `pixi` tasks above. If you want to call `rattler-build` directly, install it in an environment:
+Prefer the `pixi` tasks above. To call `rattler-build` directly, install it in an environment:
 
 ```bash
 micromamba create -n emscripten-forge -c conda-forge rattler-build
