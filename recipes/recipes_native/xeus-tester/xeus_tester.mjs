@@ -13,6 +13,9 @@
 // By default each test file is run directly as one cell. Use `--shim <name>` to run the test files
 // using a shim instead, such as `--shim pytest`; see SHIMS below. `--shim` can be repeated to apply
 // multiple shims in the order given.
+// Use `--shim split-cells` to split each test file into multiple cells that are run in turn in the
+// same kernel. The test file is split at each line containing `XEUS-TESTER NEW CELL`, such as
+// `// XEUS-TESTER NEW CELL`; these marker lines are not run.
 //
 // Each test file is run in node with the kernel in the main thread and in a worker. If playwright is
 // installed alongside xeus-tester, each test file is also run in a headless Chromium browser with the
@@ -356,6 +359,15 @@ if ret != 0:
   {
     name: 'sqlite',
     cells: (testFile, cells) => cells.flatMap(splitSqlCells),
+  },
+  {
+    name: 'split-cells',
+    // Split at each marker line: any line containing `XEUS-TESTER NEW CELL`, such as
+    // `// XEUS-TESTER NEW CELL`. The marker lines are not run.
+    cells: (testFile, cells) =>
+      cells
+        .flatMap((cell) => cell.split(/^.*XEUS-TESTER[ \t]+NEW[ \t]+CELL.*$/m))
+        .filter((cell) => cell.trim() !== ''),
   },
 ];
 
