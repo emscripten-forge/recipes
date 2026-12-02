@@ -57,7 +57,7 @@ _OGP_PAGE_EXTRA_TAGS = {
         '<meta property="article:tag" content="r-lang" />',
     ],
     "blog/posts/wasm64": [
-        '<meta property="article:published_time" content="2026-12-02T00:00:00Z" />',
+        '<meta property="article:published_time" content="2026-12-03T00:00:00Z" />',
         '<meta property="article:author" content="Isabel Paredes" />',
         '<meta property="article:tag" content="compiler" />',
         '<meta property="article:tag" content="wasm" />',

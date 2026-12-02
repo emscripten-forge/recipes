@@ -1,4 +1,4 @@
-```{post} 2026-12-02
+```{post} 2026-12-03
 :author: IsabelParedes
 :category: compiler, wasm
 :image: 1
