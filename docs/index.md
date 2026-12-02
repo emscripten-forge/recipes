@@ -21,7 +21,6 @@ Emscripten-forge strives to be a community project, shaped by its active individ
 :caption: Development
 :maxdepth: 1
 development/adding_packages
-development/recipe_format
 development/migrating_4x_to_6x
 development/local_builds
 development/conda_build_config

@@ -5,7 +5,7 @@ Emscripten-forge strives to be a community project. Contributions from individua
 ## As an individual
 
 - **Packaging ideas or requests, questions, bugs**: [open a GitHub issue](https://github.com/emscripten-forge/recipes/issues).
-- **New package recipes**: open a [pull request](https://github.com/emscripten-forge/recipes/pulls) following the recipe template. See [Adding packages](../development/adding_packages.md) and [Recipe format](../development/recipe_format.md) for a walkthrough.
+- **New package recipes**: open a [pull request](https://github.com/emscripten-forge/recipes/pulls) following the recipe template. See [Adding packages](../development/adding_packages.md) for a walkthrough.
 
 ## As an organization
 
