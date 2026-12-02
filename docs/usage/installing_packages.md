@@ -19,4 +19,4 @@ micromamba create -n myenv \
 
 Use `--platform=emscripten-wasm64` for a wasm64 environment.
 
-Noarch packages come from the conda-forge. Packages compiled for `emscripten-wasm32` or `emscripten-wasm64` come from the emscripten-forge.
+Noarch packages come from conda-forge. Packages compiled for `emscripten-wasm32` or `emscripten-wasm64` come from emscripten-forge. Do not mix `emscripten-forge/4x` and `emscripten-forge/6x` in the same environment.
