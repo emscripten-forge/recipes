@@ -1,4 +1,4 @@
-# Migrating recipes from 4x to 6x
+# Migrating from 4x to 6x
 
 This guide is for maintainers migrating existing emscripten-forge recipes from the **4x** channel to **6x** (Emscripten 6.0, with `emscripten-wasm32` and `emscripten-wasm64`).
 
