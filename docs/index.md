@@ -27,7 +27,6 @@ development/migrating_4x_to_6x
 development/local_builds
 development/variant_config
 development/troubleshooting
-development/code_of_conduct
 ```
 
 ```{toctree}
@@ -48,6 +47,7 @@ project/related_projects
 project/showcase
 project/faq
 project/credits
+development/code_of_conduct
 ```
 
 ## Acknowledgements
