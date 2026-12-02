@@ -43,11 +43,11 @@ usage/java
 :maxdepth: 1
 blog/index
 project/get_involved
-project/related_projects
+project/code_of_conduct
 project/showcase
+project/related_projects
 project/faq
 project/credits
-development/code_of_conduct
 ```
 
 ## Acknowledgements
