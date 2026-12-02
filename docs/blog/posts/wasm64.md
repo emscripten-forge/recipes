@@ -86,6 +86,10 @@ pixi run -e rattler-build-env build-emscripten-wasm64-pkg recipes/recipes_wasm/b
 
 New recipes or patches fixing existing recipes are very welcome. Maintainers migrating packages from 4x should follow the [4x to 6x migration guide](../../development/migrating_4x_to_6x.md). See also [Get Involved](../../project/get_involved.md) and open an issue or pull request on [emscripten-forge/recipes](https://github.com/emscripten-forge/recipes).
 
+### Acknowledgements
+
+This migration would not have been possible without all the contributions from the emscripten-forge community.
+
 ### About the Author
 
 **Isabel Paredes** is a senior software developer at QuantStack and a lead developer of emscripten-forge, where she ported the Xeus-R and Xeus-Octave Jupyter kernels to WebAssembly. She has a strong focus on the Jupyter ecosystem (a Jupyter Distinguished Contributor and member of the Jupyter Software Steering Council), and also works on improving the accessibility of JupyterLab. In the past, she has worked on the open-source robotics ecosystem.
