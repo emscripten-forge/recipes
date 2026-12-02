@@ -66,7 +66,7 @@ Or a **wasm64** environment:
 ```bash
 micromamba create -n forge-6x-wasm64 \
     --platform=emscripten-wasm64 \
-    -c https://repo.prefix.dev/emscripten-forge/6x \
+    -c https://prefix.dev/emscripten-forge/6x \
     -c conda-forge \
     --yes \
     xeus-r
