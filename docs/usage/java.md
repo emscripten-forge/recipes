@@ -2,6 +2,10 @@
 
 We provide `openjdk21` and `openjdk8` packages in emscripten-forge that allow running unmodified `.jar` executables and java applets in the browser, without a Java server.
 
+```{note}
+Java packages are currently only available on the [`emscripten-forge/4x`](https://prefix.dev/channels/@emscripten-forge/4x) channel.
+```
+
 ## openjdk21 recipe documentation:
 
 Create one environment with the tools (`openjdk21-wasm-link` and the Emscripten
