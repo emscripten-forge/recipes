@@ -3,6 +3,7 @@ import os
 import json
 from contextlib import contextmanager
 import sys
+from pathlib import Path
 
 def find_files_with_changes(old, new):
     # `origin/main...HEAD` shows the unique files changed in HEAD
@@ -164,6 +165,9 @@ def make_pr(
         for label in labels:
             args.extend(["--label", label])
 
+    if target_branch_name == "emscripten-4x":
+        args.extend(["--label", "4x"])
+
     if target_branch_name == "emscripten-6x":
         args.extend(["--label", "6x"])
 
@@ -184,9 +188,18 @@ def make_pr_for_recipe(recipe_dir, pr_title, target_branch_name, branch_name, au
 
     args = ['gh', 'pr', 'create',
             '-B', target_branch_name,
-            '--title', pr_title, '--body', 'Beep-boop-beep! Whistle-whistle-woo!',
-            '--label', 'Automerge' if automerge else 'Needs Tests'
+            '--title', pr_title, '--body', 'Beep-boop-beep! Whistle-whistle-woo!'
     ]
+
+    args.extend(['--label', 'Automerge' if automerge else 'Needs Tests'])
+
+    if target_branch_name == "emscripten-6x":
+        args.extend(["--label", "6x"])
+        if Path(recipe_dir).parent.name == "recipes_emscripten":
+            args.extend(["--label", "needs-migration"])
+    else:
+        if target_branch_name == "emscripten-4x":
+            args.extend(["--label", "4x"])
 
     # call gh to create a PR
     subprocess.check_call(args, cwd=os.getcwd())
