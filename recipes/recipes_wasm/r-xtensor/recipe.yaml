@@ -1,0 +1,62 @@
+context:
+  name: xtensor
+  version: 0.16.0
+
+package:
+  name: r-${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/xtensor-stack/Xtensor.R/archive/refs/tags/${{ version }}.tar.gz
+  sha256: f3d38ed6b0e66fa593b47d20c65659a931e229c1431b01ed3619cf866e28798c
+
+build:
+  number: 0
+  skip: ${{ r_base >= '4.6.0' }}
+  script:
+  - sed -i 's/c++17/c++20/' src/Makevars
+  - $R CMD INSTALL $R_ARGS --configure-args='--novendor' .
+
+requirements:
+  build:
+  - cross-r-base ==${{ r_base }}
+  - ${{ compiler('cxx') }}
+  - r-rcpp
+  host:
+  - r-base ==${{ r_base }}
+  - r-rcpp
+  - xtensor-r >=0.17.0,<0.18
+  run:
+  - r-rcpp
+  run_constraints:
+  - ${{ pin_compatible('xtensor-r', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- package_contents:
+    lib:
+    - R/library/${{ name }}/libs/${{ name }}.so
+- script:
+  - run_r_test test_${{ name }}.R
+  - generic-testing
+  files:
+    recipe:
+    - test_${{ name }}.R
+  requirements:
+    build:
+    - r-wasm-tester
+    - generic-testing
+
+about:
+  homepage: https://github.com/xtensor-stack/Xtensor.R
+  repository: https://github.com/xtensor-stack/Xtensor.R
+  documentation: https://xtensor-r.readthedocs.io
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: R package for xtensor-r
+  description: |
+    Xtensor.R is an R package wrapping the xtensor-r bindings to the xtensor C++
+    multi-dimensional array library.
+
+extra:
+  recipe-maintainers:
+  - IsabelParedes
