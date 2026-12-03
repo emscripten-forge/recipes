@@ -1,0 +1,57 @@
+context:
+  version: 1.2.1
+
+package:
+  name: brotli-python
+  version: ${{ version }}
+
+source:
+- url: https://github.com/google/brotli/archive/v${{ version }}.tar.gz
+  sha256: 98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f
+
+build:
+  number: 0
+
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+requirements:
+  build:
+  - ${{ compiler("cxx") }}
+  - cross-python_emscripten-wasm32
+  - cmake
+  - ninja
+  - pip
+  host:
+  - brotli-static ==${{ version }}
+  - python-dev
+  run:
+  - python
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_brotli.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+about:
+  license: MIT
+  license_file: LICENSE
+  summary: Brotli compression format
+  homepage: https://github.com/google/brotli
+extra:
+  emscripten_tests:
+    python:
+      pytest_files:
+      - test_brotli.py
+  recipe-maintainers:
+  - DerThorsten

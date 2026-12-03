@@ -1,0 +1,57 @@
+context:
+  name: pydantic-core
+  version: 2.50.5
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/p/pydantic-core/pydantic_core-${{ version }}.tar.gz
+  sha256: 1e740886083ff95530d694e6a3f09ed914bcf92a496d16acd307c6c3484fc36d
+
+build:
+  number: 0
+
+  files:
+    exclude:
+    - '**/*.pyi'
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - cross-python_${{ target_platform }}
+  - rust-nightly
+  - maturin
+  host:
+  - python-dev
+  run:
+  - python
+  - typing_extensions
+
+tests:
+- script: pytester
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+  files:
+    recipe:
+    - test_pydantic_core.py
+
+about:
+  summary: Core validation logic for pydantic written in rust
+  license: MIT
+  license_file: LICENSE
+  homepage: https://github.com/pydantic/pydantic-core
+  repository: https://github.com/pydantic/pydantic-core
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

@@ -1,0 +1,70 @@
+context:
+  name: galpy
+  version: 1.12.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+- url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  sha256: d6f58cffca07c6693a6dcde660833d1b7089edc60082edfcb7b7d7d8ba8d3357
+
+build:
+  number: 0
+
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - cross-python_${{ target_platform }}
+  - python
+  - pip
+  - setuptools
+  - numpy
+  - cython
+  host:
+  - python-dev
+  - numpy
+  - pip
+  - gsl-static
+  run:
+  - python
+  - packaging
+  - numpy
+  - scipy
+  - matplotlib
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_import_galpy.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+about:
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: Galactic Dynamics in python
+  homepage: http://github.com/jobovy/galpy
+  documentation: https://docs.galpy.org/
+
+extra:
+  recipe-maintainers:
+  - IsabelParedes

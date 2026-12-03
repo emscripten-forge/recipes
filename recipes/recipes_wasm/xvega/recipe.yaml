@@ -1,0 +1,49 @@
+context:
+  name: xvega
+  version: 0.2.0
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/jupyter-xeus/${{ name }}/archive/${{ version }}.tar.gz
+  sha256: 35fccb3d19a61471d47440b699fdfd1adaba33f9544d20841a816f2bd30c714b
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler("cxx") }}
+  - cmake
+  - ninja
+  host:
+  - nlohmann_json
+  # xvega 0.1.x needs the old xproperty API (< 0.13)
+  - xproperty 0.13.*
+  run:
+  - xproperty 0.13.*
+
+tests:
+- package_contents:
+    lib:
+    - libxvega.a
+    include:
+    - xvega/xvega.hpp
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: BSD-3-Clause
+  license_family: BSD-3
+  license_file: LICENSE
+  summary: xvega
+  homepage: https://github.com/jupyter-xeus/xvega
+
+extra:
+  recipe-maintainers:
+  - DerThorsten
+  - JohanMabille

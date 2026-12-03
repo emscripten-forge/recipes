@@ -1,0 +1,55 @@
+context:
+  name: xfun
+  version: '0.63'
+
+package:
+  name: r-${{ name }}
+  version: ${{ version }}
+
+source:
+  url:
+  - https://cran.r-project.org/src/contrib/${{ name }}_${{ version }}.tar.gz
+  - https://cloud.r-project.org/src/contrib/${{ name }}_${{ version }}.tar.gz
+  - https://cran.r-project.org/src/contrib/Archive/${{ name }}/${{ name }}_${{ version }}.tar.gz
+  sha256: 2e9673f8060ee6b6138ac8c8d2367bb2d510d4b6175777281d9cb2537eda9d66
+
+build:
+  number: 0
+  script: $R CMD INSTALL $R_ARGS .
+
+requirements:
+  build:
+  - cross-r-base ==${{ r_base }}
+  - ${{ compiler('c') }}
+  host:
+  - r-base ==${{ r_base }}
+
+tests:
+- package_contents:
+    lib:
+    - R/library/${{ name }}/libs/${{ name }}.so
+- script:
+  - run_r_test test_${{ name }}.R
+  - generic-testing
+  files:
+    recipe:
+    - test_${{ name }}.R
+  requirements:
+    build:
+    - r-wasm-tester
+    - generic-testing
+
+about:
+  homepage: https://cran.r-project.org/package=${{ name }}
+  documentation: https://git.yihui.org/xfun/
+  repository: https://github.com/yihui/xfun
+  license: MIT
+  license_file: LICENSE
+  summary: Miscellaneous R functions
+  description: |
+    Miscellaneous functions commonly used in other packages maintained by
+    'Yihui Xie'.
+
+extra:
+  recipe-maintainers:
+  - IsabelParedes

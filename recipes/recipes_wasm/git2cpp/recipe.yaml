@@ -1,0 +1,50 @@
+context:
+  name: git2cpp
+  version: 0.0.13
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/QuantStack/${{ name }}/archive/refs/tags/${{ version }}.tar.gz
+  sha256: 0ddff666ff2b58c55a4fb5767b6a26a55833b04040a49f06b83979f63ab0653d
+
+build:
+  number: 2
+
+requirements:
+  build:
+  - ${{ compiler("cxx") }}
+  - cli11<2.6.2
+  - cmake
+  - termcolor-cpp
+  host:
+  - libgit2-static
+
+tests:
+- script:
+  - test -f $PREFIX/bin/git2cpp.js
+  - test -f $PREFIX/bin/git2cpp.wasm
+- script: |
+    OUTPUT=$(run_modularized $PREFIX/bin/git2cpp.js --version | cut -c -15)
+    if [[ "$OUTPUT" != "git2cpp version" ]]; then
+      echo "Unexpected output: $OUTPUT"
+      exit 1
+    fi
+  requirements:
+    build:
+    - run_modularized >= 0.1.2
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/QuantStack/git2cpp
+  license: BSD-3-Clause
+  license_file: LICENSE
+
+extra:
+  recipe-maintainers:
+  - ianthomas23

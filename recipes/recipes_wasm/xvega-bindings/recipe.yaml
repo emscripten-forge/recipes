@@ -1,0 +1,52 @@
+context:
+  name: xvega-bindings
+  version: 0.2.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/jupyter-xeus/${{ name }}/archive/refs/tags/${{ version }}.tar.gz
+  sha256: 8a5aa7cf23cd3f8c424eb7182c5cf323c141c091e4ab5c70a7298a1676b2408a
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler("cxx") }}
+  - cmake
+  - ninja
+  host:
+  - nlohmann_json
+  - xproperty 0.13.*
+  - xvega-static 0.2.*
+  run:
+  - xproperty 0.13.*
+  - ${{ pin_compatible('xvega-static', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- package_contents:
+    files:
+    - include/xvega-bindings/utils.hpp
+    - include/xvega-bindings/xvega_bindings.hpp
+    - include/xvega-bindings/xvega_bindings_config.hpp
+    - lib/cmake/xvega-bindings/xvega-bindingsConfig.cmake
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: BSD-3-Clause
+  license_family: BSD-3
+  license_file: LICENSE
+  summary: Bindings from xvega to xeus.
+  homepage: https://github.com/jupyter-xeus/xvega-bindings
+  documentation: https://xeus-sqlite.readthedocs.io/en/latest/xvega_magic.html
+
+extra:
+  recipe-maintainers:
+  - DerThorsten
+  - JohanMabille

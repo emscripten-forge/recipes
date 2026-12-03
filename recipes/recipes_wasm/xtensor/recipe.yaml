@@ -1,0 +1,52 @@
+context:
+  name: xtensor
+  version: 0.27.2
+
+package:
+  name: ${{ name|lower }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/xtensor-stack/xtensor/archive/${{ version }}.tar.gz
+  sha256: 4421d2f710c5817bc8864f952edb5ffdd8202c31681c4f26b49a0e4197ac6d70
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+  host:
+  - xtl
+  run:
+  - xtl
+  run_constraints:
+  - xsimd >=13.0.0,<14
+
+tests:
+- script:
+  - if: unix or emscripten
+    then:
+    - test -d ${PREFIX}/include/xtensor
+    - test -f ${PREFIX}/include/xtensor/containers/xarray.hpp
+    - test -f ${PREFIX}/share/cmake/xtensor/xtensorConfig.cmake
+    - test -f ${PREFIX}/share/cmake/xtensor/xtensorConfigVersion.cmake
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+about:
+  homepage: https://github.com/xtensor-stack/xtensor
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: The C++ tensor algebra library
+  description: Multi dimensional arrays with broadcasting and lazy computing
+  documentation: https://xtensor.readthedocs.io
+  repository: https://github.com/xtensor-stack/xtensor
+
+extra:
+  recipe-maintainers:
+  - anutosh491

@@ -1,0 +1,62 @@
+context:
+  name: pycrdt
+  version: 0.14.13
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+- url: https://github.com/jupyter-server/pycrdt/archive/refs/tags/${{ version }}.tar.gz
+  sha256: daa0fc20cbbf1c5cd6bf7dd132ab76b25b81f236e0ea117b581f08ff7b3847cd
+
+build:
+  number: 0
+
+  files:
+    exclude:
+    - '**/*.pyi'
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - cross-python_${{ target_platform }}
+  - cffi
+  - setuptools-rust
+  - rust-nightly
+  - maturin
+  host:
+  - python-dev
+  run:
+  - cffi
+  - anyio
+  - typing_extensions
+
+tests:
+- script: pytester
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+  files:
+    recipe:
+    - test_pycrdt.py
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/y-crdt/pycrdt
+  license: MIT
+  license_family: MIT
+  license_file: LICENSE
+  summary: CRDTs based on Yrs
+  repository: https://github.com/y-crdt/pycrdt
+  documentation: https://jupyter-server.github.io/pycrdt

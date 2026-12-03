@@ -1,0 +1,74 @@
+context:
+  name: pandas
+  version: 3.1.2
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+- url: https://github.com/pandas-dev/pandas/releases/download/v${{ version }}/pandas-${{ version }}.tar.gz
+  sha256: 66c6613dbc2b5e47c1e716d8b74e78849e19ec8ef61b60d4752e725bf61e758b
+
+build:
+  number: 0
+
+  files:
+    exclude:
+    - '**/*.pyi'
+    - '**/tests/**'
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - python
+  - cross-python_${{ target_platform }}
+  - numpy
+  - cython
+  - pip
+  - versioneer
+  - tomli
+  - meson-python
+  - pkg-config
+  host:
+  - python-dev
+  - numpy
+  run:
+  - numpy
+  - python-dateutil
+  - pytz
+  - python-tzdata
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_import_pandas.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: http://pandas.pydata.org
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: |
+    Powerful data structures for data analysis, time series, and statistics
+  documentation: https://pandas.pydata.org/docs/
+  repository: https://github.com/pandas-dev/pandas
+
+extra:
+  recipe-maintainers:
+  - IsabelParedes

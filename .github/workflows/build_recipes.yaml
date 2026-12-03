@@ -52,41 +52,6 @@ jobs:
           post-cleanup: "all"
 
       ################################################################
-      # PLAYWRIGHT
-      ################################################################
-      - name: Detect playwright requirement
-        id: playwright
-        shell: bash -el {0}
-        run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            OLD=origin/emscripten-6x~1
-            NEW=origin/emscripten-6x
-          else
-            OLD=origin/emscripten-6x
-            NEW=HEAD
-          fi
-          needed=$(python -m emci build needs-playwright "$OLD" "$NEW")
-          echo "needed=$needed" >> "$GITHUB_OUTPUT"
-
-      - name: Install playwright dependencies
-        if: runner.os == 'Linux' && steps.playwright.outputs.needed == 'true'
-        run: |
-          sudo apt-get update -y && sudo apt-get install -y  \
-          libwoff1  libvpx9  libevent-2.1-7t64 libopus0 libgstreamer-plugins-base1.0-0 \
-          libgstreamer-gl1.0-0 \
-          libgstreamer-plugins-bad1.0-0 \
-          libflite1 \
-          libavif16 \
-          libharfbuzz-icu0 \
-          libsecret-1-0 \
-          libhyphen0 \
-          libmanette-0.2-0 \
-          libgles2 \
-          gstreamer1.0-libav \
-          libgtk-4-1 \
-          libwayland-server0
-
-      ################################################################
       # PUSH
       ################################################################
       - name: Build recipes with changes PUSH
@@ -154,7 +119,7 @@ jobs:
           for platform in "${platforms[@]}"; do
             if [ -d "${GITHUB_WORKSPACE}/output/${platform}" ]; then
               cd "${GITHUB_WORKSPACE}/output/${platform}"
-              files=$(ls *.tar.bz2 2> /dev/null)
+              files=$(ls *.conda *.tar.bz2 2> /dev/null)
               if [ -n "$files" ]; then
                 for package in $files; do
 

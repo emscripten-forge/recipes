@@ -1,5 +1,5 @@
 from .rattler_build import build_with_rattler
-from .constants import RECIPES_EMSCRIPTEN_DIR
+from .constants import RECIPES_EMSCRIPTEN_DIR, RECIPES_WASM_DIR
 from .find_recipes_with_changes import find_recipes_with_changes
 from .playwright import changed_recipes_need_playwright
 from .lint import lint_recipe_file, lint_recipes
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from typing import Optional
 import typer
+import logging
 
 app = typer.Typer(pretty_exceptions_enable=False)
 build_app = typer.Typer()
@@ -99,7 +100,14 @@ app.add_typer(bot_app, name="bot")
 def bump_recipes_versions(target_branch_name: str):
     from .bot.bump_recipes_versions import bump_recipe_versions
 
-    bump_recipe_versions(RECIPES_EMSCRIPTEN_DIR, target_branch_name)
+    # Branch switch happens inside bump_recipe_versions
+    if target_branch_name == "emscripten-6x":
+        recipe_dirs = [RECIPES_WASM_DIR]
+    else:
+        recipe_dirs = [RECIPES_EMSCRIPTEN_DIR]
+
+    for recipe_dir in recipe_dirs:
+        bump_recipe_versions(recipe_dir, target_branch_name)
 
 
 @bot_app.command()
@@ -166,10 +174,39 @@ def sync(
         help="Apply file changes on a new branch and print the PR title/body without committing or opening a PR",
     ),
 ):
-    """Sync recipe changes from main onto a migration branch and open a PR."""
+    """Sync recipe changes onto a migration branch and open a PR."""
     from .sync_migration_branch import sync_migration_branch
 
     sync_migration_branch(migration_ref, old, new, dry_run=dry_run)
+
+
+
+migrate = typer.Typer()
+app.add_typer(migrate, name="migrate")
+
+from .migrate import build_tentative as build_tentative_impl
+
+@migrate.command()
+def build_tentative(
+    output_dir: Optional[Path] = None,
+    timeout: Optional[int] = None, 
+    wildcards: Optional[str] = None,
+    wildcards_ignore: Optional[str] = None,
+    log_level: Optional[str] = "INFO",
+):
+    # split wildcards by comma if provided
+    if wildcards is not None:
+        wildcards = wildcards.split(",")
+
+    wildcards_base = ["arrow", "thrift", "r-factominer"]
+    if wildcards_ignore is not None:
+        wildcards_ignore = wildcards_ignore.split(",") + wildcards_base
+    else:
+        wildcards_ignore = wildcards_base
+
+    logging.basicConfig(level=getattr(logging, log_level.upper(), logging.INFO))
+    build_tentative_impl(output_dir=output_dir, timeout=timeout, wildcards=wildcards, wildcards_ignore=wildcards_ignore)
+
 
 
 if __name__ == "__main__":

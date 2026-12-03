@@ -2,10 +2,12 @@ import subprocess
 import os
 import json
 from contextlib import contextmanager
+import sys
+from pathlib import Path
 
 def find_files_with_changes(old, new):
-    # `origin/main...HEAD` shows the unique files changed in HEAD
-    # and ignores changes in origin/main after the branch split
+    # `origin/emscripten-6x...HEAD` shows the unique files changed in HEAD
+    # and ignores changes in origin/emscripten-6x after the branch split
     cmd = ["git", "diff", "--name-only", f"{old}...{new}"]
     result = subprocess.run(
         cmd,
@@ -62,10 +64,14 @@ def get_current_branch_name():
 
 
 @contextmanager
-def git_branch_ctx(new_branch_name, stash_current=True,  auto_delete=True):
+def git_branch_ctx(new_branch_name, stash_current=True,  auto_delete=None, new_branch=True):
 
     old_branch_name = get_current_branch_name()
-
+    if auto_delete is None:
+        if new_branch:
+            auto_delete = True
+        else:
+            auto_delete = False
 
     #  stash current changes and check return code
     stashed_successfully = False
@@ -75,7 +81,10 @@ def git_branch_ctx(new_branch_name, stash_current=True,  auto_delete=True):
         if out.returncode == 0:
             stashed_successfully = True
 
-    subprocess.check_output(['git', 'checkout', '-b', new_branch_name])
+    if new_branch:
+        subprocess.check_output(['git', 'checkout', '-b', new_branch_name])
+    else:
+        subprocess.check_output(['git', 'checkout', new_branch_name])
 
 
     try:
@@ -85,7 +94,15 @@ def git_branch_ctx(new_branch_name, stash_current=True,  auto_delete=True):
 
         # unstash changes
         if stash_current and stashed_successfully:
-            subprocess.check_output(['git', 'stash', 'pop'])
+            print("Popping stashed changes...")
+            out = subprocess.run(['git', 'stash', 'pop'], check=False,
+                                  stdout=sys.stdout,
+                                  stderr=sys.stderr,
+                                 )
+            if out.returncode != 0:
+                print("Warning: git stash pop failed")
+
+
 
         if auto_delete:
             subprocess.check_output(['git', 'branch', '-D', new_branch_name])
@@ -148,6 +165,9 @@ def make_pr(
         for label in labels:
             args.extend(["--label", label])
 
+    if target_branch_name == "emscripten-4x":
+        args.extend(["--label", "4x"])
+
     if target_branch_name == "emscripten-6x":
         args.extend(["--label", "6x"])
 
@@ -168,9 +188,18 @@ def make_pr_for_recipe(recipe_dir, pr_title, target_branch_name, branch_name, au
 
     args = ['gh', 'pr', 'create',
             '-B', target_branch_name,
-            '--title', pr_title, '--body', 'Beep-boop-beep! Whistle-whistle-woo!',
-            '--label', 'Automerge' if automerge else 'Needs Tests'
+            '--title', pr_title, '--body', 'Beep-boop-beep! Whistle-whistle-woo!'
     ]
+
+    args.extend(['--label', 'Automerge' if automerge else 'Needs Tests'])
+
+    if target_branch_name == "emscripten-6x":
+        args.extend(["--label", "6x"])
+        if Path(recipe_dir).parent.name == "recipes_emscripten":
+            args.extend(["--label", "needs-migration"])
+    else:
+        if target_branch_name == "emscripten-4x":
+            args.extend(["--label", "4x"])
 
     # call gh to create a PR
     subprocess.check_call(args, cwd=os.getcwd())
