@@ -4,11 +4,12 @@ from pathlib import Path
 THIS_DIR = os.path.dirname(os.path.realpath(__file__))
 REPO_ROOT = Path(THIS_DIR).parents[0].resolve()
 RECIPES_ROOT = REPO_ROOT / "recipes"
-# On 6x, migrated wasm recipes live in recipes_wasm.
-RECIPES_EMSCRIPTEN_DIR = RECIPES_ROOT / "recipes_wasm"
+#   emscripten-4x → recipes_emscripten
+#   emscripten-6x → recipes_wasm
+RECIPES_EMSCRIPTEN_DIR = RECIPES_ROOT / "recipes_emscripten"
 RECIPES_WASM_DIR = RECIPES_ROOT / "recipes_wasm"
-# Unmigrated recipes still under the old 4x-style path.
-TO_MIGRATE_RECIPES_EMSCRIPTEN_DIR = RECIPES_ROOT / "recipes_emscripten"
+# Source tree for the migrate helper (same path as 4x recipes).
+TO_MIGRATE_RECIPES_EMSCRIPTEN_DIR = RECIPES_EMSCRIPTEN_DIR
 
 # rattler build related
 RATTLER_CONDA_BUILD_CONFIG_PATH = os.path.join(REPO_ROOT, "variant.yaml")
