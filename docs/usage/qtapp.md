@@ -27,16 +27,16 @@ channel:
 
 - **<a href="../qtapp/?pkg=https%3A%2F%2Frepo.prefix.dev%2Femscripten-forge-4x-experimental%2Femscripten-wasm32%2Fqt-calculator-experimental-6.11.2-hc780342_1.tar.bz2">qt-calculator</a>** —
   Qt's own upstream calculator example
-  ([recipe](https://github.com/emscripten-forge/recipes/tree/main/recipes/recipes_emscripten/qt-calculator-experimental)).
+  ([recipe](https://github.com/emscripten-forge/recipes/tree/emscripten-4x/recipes/recipes_emscripten/qt-calculator-experimental)).
 - **<a href="../qtapp/?pkg=https%3A%2F%2Frepo.prefix.dev%2Femscripten-forge-4x-experimental%2Femscripten-wasm32%2Fqhexedit2-experimental-0.9.0-hc780342_0.tar.bz2">qhexedit2</a>** —
   QHexEdit2 hex editor: open a file, view/edit bytes in hex + ASCII, save via browser download
-  ([recipe](https://github.com/emscripten-forge/recipes/tree/main/recipes/recipes_emscripten/qhexedit2-experimental)).
+  ([recipe](https://github.com/emscripten-forge/recipes/tree/emscripten-4x/recipes/recipes_emscripten/qhexedit2-experimental)).
 - **<a href="../qtapp/?pkg=https%3A%2F%2Frepo.prefix.dev%2Femscripten-forge-4x-experimental%2Femscripten-wasm32%2Fsqlitebrowser-experimental-3.13.99-h8b281d3_3.tar.bz2">sqlitebrowser</a>** —
   DB Browser for SQLite: create tables, run queries, download `.sqlite` files
-  ([recipe](https://github.com/emscripten-forge/recipes/tree/main/recipes/recipes_emscripten/sqlitebrowser-experimental)).
+  ([recipe](https://github.com/emscripten-forge/recipes/tree/emscripten-4x/recipes/recipes_emscripten/sqlitebrowser-experimental)).
 - **<a href="../qtapp/?pkg=https%3A%2F%2Fprefix.dev%2Femscripten-forge-4x-experimental%2Femscripten-wasm32%2Fregina-7.4.1-h99d6908_1.tar.bz2">regina</a>** -
   Regina is a software package for low-dimensional topologists, with a focus on 3-manifold and 4-manifold triangulations, knots and links, normal surfaces, and angle structures
-  ([recipe](https://github.com/emscripten-forge/recipes/tree/main/recipes/recipes_emscripten/regina)).
+  ([recipe](https://github.com/emscripten-forge/recipes/tree/emscripten-4x/recipes/recipes_emscripten/regina)).
 
 The exact `.tar.bz2` filename changes on each rebuild (build-hash suffix);
 browse the [channel index](https://prefix.dev/channels/@emscripten-forge/4x-experimental)
@@ -91,7 +91,7 @@ non-obvious bits to watch for; the recipes show them in context.
   `_qt_test_emscripten_version` and friends.
 - **Synthesize `$EMSDK/.emscripten`** in `build.sh`. Qt's wasm helpers
   read that file; emscripten-forge doesn't ship it. Copy the block
-  from the [`qt6/build_qtbase.sh`](https://github.com/emscripten-forge/recipes/blob/main/recipes/recipes_emscripten/qt6/build_qtbase.sh)
+  from the [`qt6/build_qtbase.sh`](https://github.com/emscripten-forge/recipes/blob/emscripten-4x/recipes/recipes_emscripten/qt6/build_qtbase.sh)
   recipe verbatim.
 - **Install the four artifacts** to `${PREFIX}/share/<name>/`:
   `<name>.wasm`, `<name>.js`, `<name>.html` (optional — runner
@@ -115,11 +115,11 @@ non-obvious bits to watch for; the recipes show them in context.
 
 Both of these are minimal, self-contained, and current:
 
-- **[qt-calculator-experimental](https://github.com/emscripten-forge/recipes/tree/main/recipes/recipes_emscripten/qt-calculator-experimental)** —
+- **[qt-calculator-experimental](https://github.com/emscripten-forge/recipes/tree/emscripten-4x/recipes/recipes_emscripten/qt-calculator-experimental)** —
   hand-written CMakeLists over Qt's own upstream calculator source
   (fetched from the `qtbase` submodule tarball). ~60 LOC total across
   recipe + CMakeLists + build script.
-- **[sqlitebrowser-experimental](https://github.com/emscripten-forge/recipes/tree/main/recipes/recipes_emscripten/sqlitebrowser-experimental)** —
+- **[sqlitebrowser-experimental](https://github.com/emscripten-forge/recipes/tree/emscripten-4x/recipes/recipes_emscripten/sqlitebrowser-experimental)** —
   a real 50K-LOC third-party Qt widget app patched for wasm. Shows the
   `qt6_finalize_target` route for CMakeLists you don't control, plus
   seven small wasm-specific source patches (SSL stubs, file dialog
@@ -160,7 +160,7 @@ Qt6-wasm on this channel uses JSPI, which needs:
 ## Source
 
 Runner source lives at
-[`docs/qtapp/`](https://github.com/emscripten-forge/recipes/tree/main/docs/qtapp)
+[`docs/qtapp/`](https://github.com/emscripten-forge/recipes/tree/emscripten-4x/docs/qtapp)
 in this repo. Two files: `index.html` and `runner.js`. Deployed alongside
 the rest of the docs via the existing MkDocs build (non-markdown files in
 `docs/` are copied verbatim into the site).

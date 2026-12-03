@@ -79,7 +79,7 @@ Browse packages on [prefix.dev](https://prefix.dev/channels/@emscripten-forge/6x
 On the 6x branch, local recipe builds can target either platform with pixi (`build-emscripten-wasm32-pkg` / `build-emscripten-wasm64-pkg`):
 
 ```bash
-pixi run -e rattler-build-env build-emscripten-wasm64-pkg recipes/recipes_wasm/brotli
+pixi run build-emscripten-wasm64-pkg recipes/recipes_wasm/brotli
 ```
 
 ## Get Involved
