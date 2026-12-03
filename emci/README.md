@@ -8,7 +8,7 @@
 
 ```bash
 # Lint changed recipes between two git refs
-python -m emci lint upstream/main HEAD
+python -m emci lint upstream/emscripten-6x HEAD
 
 # Lint a single recipe
 python -m emci lint --file recipes/recipes_emscripten/numpy/recipe.yaml

@@ -124,7 +124,7 @@ def update_recipe_version(recipe_file, new_version, new_sha256, is_rattler):
         yaml.dump(recipe, file)
 
 def make_pr_title(name, old_version, new_version, target_pr_branch_name):
-    if target_pr_branch_name == "main":
+    if target_pr_branch_name == "emscripten-6x":
         return f"Update {name} from {old_version} to {new_version}"
     else:
         return f"Update {name} from {old_version} to {new_version} [{target_pr_branch_name}]"

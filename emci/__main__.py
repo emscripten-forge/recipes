@@ -174,7 +174,7 @@ def sync(
         help="Apply file changes on a new branch and print the PR title/body without committing or opening a PR",
     ),
 ):
-    """Sync recipe changes from main onto a migration branch and open a PR."""
+    """Sync recipe changes onto a migration branch and open a PR."""
     from .sync_migration_branch import sync_migration_branch
 
     sync_migration_branch(migration_ref, old, new, dry_run=dry_run)

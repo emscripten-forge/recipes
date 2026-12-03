@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 def find_files_with_changes(old, new):
-    # `origin/main...HEAD` shows the unique files changed in HEAD
-    # and ignores changes in origin/main after the branch split
+    # `origin/emscripten-6x...HEAD` shows the unique files changed in HEAD
+    # and ignores changes in origin/emscripten-6x after the branch split
     cmd = ["git", "diff", "--name-only", f"{old}...{new}"]
     result = subprocess.run(
         cmd,
