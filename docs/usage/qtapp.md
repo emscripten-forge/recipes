@@ -8,6 +8,10 @@ manageable. Expect rough edges; contributions welcome. Work on
 continued enhancements is ongoing.
 ```
 
+```{note}
+Qt packages are currently only available on the [`emscripten-forge/4x-experimental`](https://prefix.dev/channels/@emscripten-forge/4x-experimental) channel.
+```
+
 A small in-browser runner for Qt6-wasm packages published to the
 [emscripten-forge/4x-experimental](https://prefix.dev/channels/@emscripten-forge/4x-experimental)
 channel. Given the URL of a `.tar.bz2` package (or a locally-picked file),

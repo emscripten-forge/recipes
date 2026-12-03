@@ -1,21 +1,27 @@
 # Troubleshooting
 
+Building for `emscripten-wasm32` and `emscripten-wasm64` is a complex task. This section collects tips for common issues.
 
-Compiling for emscripten-wasm32 is a complex task. This section provides some tips and tricks to help you troubleshoot common issues.
+## Build-time errors
 
-## Buildtime errors
-
-This section is still empty, feel free to contribute by opening a pull request.
+This section is still empty. Contributions are welcome via pull request.
 
 ## Runtime errors
 
 ### `PyLong_FromLongLong`: imported function does not match the expected type
 
-When facing an error at runtime while importing a shared-library / python-package like the following:
+When importing a shared library or Python package at runtime, the following error may appear:
+
 ```
- LinkError: WebAssembly.instantiate():
-    function="PyLong_FromLongLong":
-    imported function does not match the expected type
+LinkError: WebAssembly.instantiate():
+   function="PyLong_FromLongLong":
+   imported function does not match the expected type
 ```
-or an error message containing `*LongLong` or similar wording, it is likely that
-the linker flag `-s WASM_BIGINT` is missing.
+
+or another message mentioning `*LongLong`.
+
+On current 6x builds, `-sWASM_BIGINT` is normally provided by the toolchain and `cross-python`. If this error still appears:
+
+- Confirm packages come from the same channel generation (do not mix `emscripten-forge/4x` and `emscripten-forge/6x`).
+- Confirm the extension was built against the same Python version that loads it.
+- Check that custom `LDFLAGS` / build scripts are not stripping `-sWASM_BIGINT` from the link line.
