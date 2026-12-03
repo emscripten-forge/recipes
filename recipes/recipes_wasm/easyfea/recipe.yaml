@@ -1,0 +1,66 @@
+context:
+  name: easyfea
+  version: 8.1.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/e/easyfea/easyfea-${{ version }}.tar.gz
+  sha256: 2697d53a84b52df088dff58f3938e57a9c0aef2cea5dd40cb311225bf688bc16
+
+build:
+  number: 0
+  script: python -m pip install . --no-deps --no-build-isolation --prefix=${PREFIX} -vv
+  noarch: python
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  # same python version as the (emscripten) host python, so pip installs
+  # into the matching lib/pythonX.Y/site-packages
+  - python ${{ python_min }}.*
+  - pip
+  - setuptools
+  host:
+  - python
+  run:
+  - python >=${{ python_min }}
+  - numpy
+  - scipy
+  - gmsh >=4.12
+  # [viz] extra without pyvista (not packaged): EasyFEA.Matplotlib plots
+  - matplotlib-base
+
+tests:
+- script: pytester
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+  files:
+    recipe:
+    - test_easyfea.py
+- script: target_platform=${{ host_platform }} generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/matnoel/EasyFEA
+  documentation: https://easyfea.readthedocs.io
+  license: GPL-3.0-or-later
+  license_file: LICENSE.txt
+  summary: User-friendly Python library that simplifies finite element analysis
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
