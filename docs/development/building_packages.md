@@ -1,6 +1,6 @@
-# Local builds
+# Building packages
 
-## `pixi`
+## pixi
 
 To build a package locally, use [`pixi`](https://pixi.prefix.dev/latest/#installation).
 Under the hood, `pixi` uses `rattler-build` to build the package.
@@ -14,7 +14,7 @@ pixi run build-emscripten-wasm64-pkg recipes/recipes_wasm/regex
 pixi run build-emscripten-pkg recipes/recipes_wasm/regex
 ```
 
-## `rattler-build`
+## rattler-build
 
 Prefer the `pixi` tasks above. To call `rattler-build` directly, install it in an environment:
 

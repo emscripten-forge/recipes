@@ -103,7 +103,7 @@ run:
 - ${{ pin_compatible("zlib-static", lower_bound='x.x', upper_bound='x.x') }}
 ```
 
-## `variant.yaml`
+## variant.yaml
 
 - All `*-static` packages that need a global pin must have an entry in `variant.yaml`.
 - The pin for a `*-static` package should match the pin for the non-static package when both exist.
@@ -165,7 +165,7 @@ requirements:
 
 Build against `python =${{ python_min }}` so files land in the matching `lib/pythonX.Y/site-packages`. Do **not** depend on an exact version + build string of other packages from noarch recipes.
 
-## Flags and shared-library workarounds
+## Flags
 
 For **normal shared library** packages:
 

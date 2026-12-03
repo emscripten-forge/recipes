@@ -31,7 +31,7 @@
 ## pixi
 
 [pixi](https://pixi.sh/latest/) is a package management tool for developers.
-Emscripten-forge uses pixi tasks for local recipe builds; see [Local builds](../development/local_builds.md).
+Emscripten-forge uses pixi tasks for local recipe builds; see [Local builds](../development/building_packages.md).
 
 ## prefix.dev
 
