@@ -1,0 +1,128 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 4b0e1f3..7455519 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -13,7 +13,11 @@
+ # limitations under the License.!
+ 
+ list(APPEND SPM_LIBS absl::status)
+-list(APPEND SPM_LIBS absl::status_builder)
++# absl::status_builder only exists in abseil-cpp >= 20260526.0; with older
++# versions src/absl_status_compat.h provides the subset this project uses.
++if (TARGET absl::status_builder)
++  list(APPEND SPM_LIBS absl::status_builder)
++endif()
+ list(APPEND SPM_LIBS absl::strings)
+ list(APPEND SPM_LIBS absl::flags)
+ list(APPEND SPM_LIBS absl::flags_parse)
+diff --git a/src/absl_status_compat.h b/src/absl_status_compat.h
+new file mode 100644
+index 0000000..16c41a9
+--- /dev/null
++++ b/src/absl_status_compat.h
+@@ -0,0 +1,66 @@
++// Copyright 2026 Google LLC.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.!
++
++#ifndef ABSL_STATUS_COMPAT_H_
++#define ABSL_STATUS_COMPAT_H_
++
++// absl::StatusBuilder and ABSL_RETURN_IF_ERROR only exist in abseil-cpp
++// >= 20260526.0, while emscripten-forge 4x ships 20260107.1. Provide the
++// minimal subset used by this project so it builds against either version.
++
++#include <sstream>
++#include <utility>
++
++#include "third_party/absl/status/status.h"
++
++// abseil-cpp >= 20260526.0 ships the real implementation; use it there.
++// third_party/absl is symlinked to the installed abseil by CMakeLists.txt.
++#if __has_include("third_party/absl/status/status_macros.h")
++#include "third_party/absl/status/status_macros.h"
++#else
++
++namespace absl {
++ABSL_NAMESPACE_BEGIN
++
++class StatusBuilder {
++ public:
++  explicit StatusBuilder(StatusCode code) : code_(code) {}
++
++  template <typename T>
++  StatusBuilder &operator<<(const T &value) {
++    os_ << value;
++    return *this;
++  }
++
++  operator Status() const { return Status(code_, os_.str()); }
++
++ private:
++  StatusCode code_;
++  std::ostringstream os_;
++};
++
++ABSL_NAMESPACE_END
++}  // namespace absl
++
++#ifndef ABSL_RETURN_IF_ERROR
++#define ABSL_RETURN_IF_ERROR(expr)              \
++  do {                                          \
++    const ::absl::Status _status = (expr);      \
++    if (!_status.ok()) return _status;          \
++  } while (0)
++#endif
++
++#endif  // __has_include("third_party/absl/status/status_macros.h")
++
++#endif  // ABSL_STATUS_COMPAT_H_
+diff --git a/src/common.h b/src/common.h
+index ba82860..49a2fbf 100644
+--- a/src/common.h
++++ b/src/common.h
+@@ -22,7 +22,7 @@
+ #include "third_party/absl/log/globals.h"
+ #include "third_party/absl/log/log.h"
+ #include "third_party/absl/status/status.h"
+-#include "third_party/absl/status/status_macros.h"
++#include "absl_status_compat.h"
+ #include "third_party/absl/strings/string_view.h"
+ 
+ #if defined(_WIN32) && !defined(__CYGWIN__)
+diff --git a/src/spec_parser.h b/src/spec_parser.h
+index 41fb573..a96a08c 100644
+--- a/src/spec_parser.h
++++ b/src/spec_parser.h
+@@ -20,7 +20,7 @@
+ 
+ #include "sentencepiece_processor.h"
+ #include "third_party/absl/status/status.h"
+-#include "third_party/absl/status/status_builder.h"
++#include "absl_status_compat.h"
+ #include "third_party/absl/strings/ascii.h"
+ #include "third_party/absl/strings/numbers.h"
+ #include "third_party/absl/strings/str_split.h"
+diff --git a/src/util.h b/src/util.h
+index 07d9f37..a6830ba 100644
+--- a/src/util.h
++++ b/src/util.h
+@@ -38,7 +38,7 @@
+ #include "third_party/absl/numeric/bits.h"
+ #include "third_party/absl/random/random.h"
+ #include "third_party/absl/status/status.h"
+-#include "third_party/absl/status/status_builder.h"
++#include "absl_status_compat.h"
+ #include "third_party/absl/strings/ascii.h"
+ #include "third_party/absl/strings/numbers.h"
+ #include "third_party/absl/strings/str_cat.h"
