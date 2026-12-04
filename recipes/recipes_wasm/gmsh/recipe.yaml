@@ -1,0 +1,65 @@
+context:
+  name: gmsh
+  version: 4.15.2
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://gmsh.info/src/gmsh-${{ version }}-source.tgz
+  sha256: be3f66f225d27ba9fa014f07e83169285da8a051b0e8ab7103d88066b39bdd3e
+  patches:
+  - patches/0001-Load-unversioned-libgmsh-on-Emscripten.patch
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+  - python
+  - cross-python_${{ target_platform }}
+  host:
+  - python
+  - occt-static
+  - freetype
+  run:
+  - python
+  - numpy
+
+tests:
+- package_contents:
+    files:
+    - lib/libgmsh.so
+    - include/gmsh.h
+    site_packages:
+    - gmsh
+- script: pytester
+  files:
+    recipe:
+    - test_gmsh.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+# pthread_mutex_* come from the static OCCT toolkits (non-threaded stubs)
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://gmsh.info
+  repository: https://gitlab.onelab.info/gmsh/gmsh
+  license: GPL-2.0-or-later
+  license_file: LICENSE.txt
+  summary: A three-dimensional finite element mesh generator with built-in pre- and post-processing facilities
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
