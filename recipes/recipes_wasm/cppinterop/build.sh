@@ -12,7 +12,7 @@ emcmake cmake ${CMAKE_ARGS} -S "${SRC_DIR}" -B build -G Ninja \
   -DCPPINTEROP_CLANG_RESOURCE_DIR="/lib/clang/23" \
   -DCPPINTEROP_ENABLE_TESTING=OFF \
   -DCPPINTEROP_SHARED_LIBRARY_VERSIONING=OFF \
-  -DBUILD_SHARED_LIBS=ON
+  -DBUILD_SHARED_LIBS="${BUILD_SHARED}"
 
 ninja -C build -j "${CPU_COUNT:-2}"
 ninja -C build install
