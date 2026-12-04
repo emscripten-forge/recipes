@@ -14,11 +14,12 @@ export CONFIG_LDFLAGS="\
     --minify=0 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
-    -sEXPORTED_RUNTIME_METHODS=FS,ENV,getEnvStrings,TTY \
+    -sEXPORTED_RUNTIME_METHODS=FS,ENV,PROXYFS,TTY \
     -sEXPORTED_FUNCTIONS=_main,_raise \
     -sFORCE_FILESYSTEM=1 \
     -sMODULARIZE=1 \
     -sLZ4 \
+    -lproxyfs.js \
     "
 
 # ac_cv_lib_ncurses_initscrn below is needed for wasm64 as it is not auto-detected.
