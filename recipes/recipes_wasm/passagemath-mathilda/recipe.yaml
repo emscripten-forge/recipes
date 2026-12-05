@@ -1,0 +1,78 @@
+context:
+  version: 10.8.15
+
+package:
+  name: passagemath-mathilda
+  version: ${{ version }}
+
+source:
+- url: https://pypi.org/packages/source/p/passagemath-mathilda/passagemath_mathilda-${{ version }}.tar.gz
+  sha256: 3136a0ae55c305e1b062d11009d1aedc762b8bf9fcc84e5f494cdedbfa709bdf
+
+build:
+  script: ${{ PYTHON }} -m pip install .
+  number: 0
+
+requirements:
+  build:
+  - python
+  - crossenv >=1.2
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("c") }}
+  - ${{ compiler("cxx") }}
+  - pip
+  - passagemath-setup
+  - passagemath-environment
+  - cython<3.3
+  - cysignals
+  - pkgconfig
+  - passagemath-abi == ${{ version }}
+  host:
+  - python-dev
+  - mathilda-static
+  - arpack-static
+  - gmp-static
+  - mpfr-static
+  - libflint-static
+  - libpcre2-dev
+  - libpcre2-static
+  - passagemath-categories
+  run:
+  - python
+  - openblas
+  - cysignals
+  - passagemath-categories
+  - passagemath-environment
+  - passagemath-repl
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_passagemath_mathilda.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: GPL-2.0-or-later
+  license_file: README.rst
+  summary: 'passagemath: Interface to the computer algebra system Mathilda'
+  description: |
+    Distribution of a part of the Sage library.
+    It provides interfaces to the computer algebra system Mathilda.'
+
+extra:
+  emscripten_tests:
+    python:
+      pytest_files:
+      - test_passagemath_mathilda.py
+  recipe-maintainers:
+  - mkoeppe
