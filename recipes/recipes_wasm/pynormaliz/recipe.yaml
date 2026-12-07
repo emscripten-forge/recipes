@@ -1,0 +1,71 @@
+context:
+  version: "2.24"
+
+package:
+  name: pynormaliz
+  version: ${{ version }}
+
+source:
+  url: https://files.pythonhosted.org/packages/source/f/pynormaliz/pynormaliz-${{ version }}.tar.gz
+  sha256: 1e91cdf24c57c4472cb8f0170fe9041e8366fc7d598ec214b6179f6239f8899c
+
+build:
+  number: 0
+  script: ${{ PYTHON }} -m pip install .
+
+requirements:
+  build:
+  - python
+  - crossenv >=1.2
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("c") }}
+  - ${{ compiler("cxx") }}
+  - pip
+  - pkgconfig
+  - setuptools
+  - numpy
+  host:
+  - python-dev
+  - gmp-static
+  - libeantic-static
+  - libflint-static
+  - normaliz-static
+  - numpy
+  run:
+  - python
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('libeantic-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('libflint-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('cocoalib-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('nauty-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('mpfr-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('normaliz-static', lower_bound='x', upper_bound='x') }}
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_pynormaliz.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/Normaliz/PyNormaliz
+  summary: A Python interface for Normaliz
+  license: GPL-2.0-or-later
+  license_file: LICENSE
+
+extra:
+  emscripten_tests:
+    python:
+      pytest_files:
+      - test_pynormaliz.py
+  recipe-maintainers:
+  - mkoeppe
