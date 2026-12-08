@@ -12,9 +12,10 @@ source:
   patches:
   - patches/0001-Update-libraries.patch
   - patches/0002-Remove-libz-from-kernel-spec.patch
+  - patches/0003-Ensure-xoctave-builds-with-C-17.patch
 
 build:
-  number: 2
+  number: 4
 
 requirements:
   build:
@@ -23,8 +24,8 @@ requirements:
   - make
   - pkg-config
   host:
-  - xeus >=6,<7
-  - xeus-lite-static >=5,<6
+  - xeus
+  - xeus-lite-static
   - nlohmann_json
   - nlohmann_json-abi
   - octave
@@ -46,6 +47,18 @@ tests:
     files:
     - bin/xoctave.js
     - bin/xoctave.wasm
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+- script: xeus-tester
+  files:
+    recipe:
+    - xeus_test_xoctave.m
+  requirements:
+    build:
+    - xeus-tester
+    - playwright  # also run xeus-tester tests in a browser
 
 about:
   homepage: https://github.com/jupyter-xeus/xeus-octave
