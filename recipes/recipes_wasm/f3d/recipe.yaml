@@ -1,0 +1,119 @@
+context:
+  name: f3d
+  version: 4.0.1
+
+source:
+  url: https://github.com/f3d-app/f3d/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 336dd26581a0a9b0bf9e6e9c900e3f103cf6df58971cfd5bbaf6fa93cd285560
+  # The 4.0.1 component list asks for VTK::TestingCore, whose VTK 9.7 module
+  # depends on VTK::IOHDF and therefore on vtk_hdf5, which the wasm VTK package
+  # disables. libf3d never uses vtkTesting: it appears only in TEST_DEPENDS
+  # lines and in Testing/ sources, and BUILD_TESTING=OFF skips both.
+  #
+  # F3D also keeps testing/data in LFS and checks its size at configure time
+  # when tests are enabled; the patch removes the component, not the tests.
+  patches:
+    - drop-testing-core.patch
+    # pybind11's default llvm-strip removes WebAssembly's dylink section.
+    - python-no-strip.patch
+
+build:
+  number: 1
+
+outputs:
+  - package:
+      name: f3d
+      version: ${{ version }}
+    build:
+      script: build.sh
+    requirements:
+      build:
+        - ${{ compiler("cxx") }}
+        - cmake
+        - ninja
+      host:
+        - vtk >=9.7.2,<9.8
+        - nlohmann_json
+      run:
+        - vtk >=9.7.2,<9.8
+    tests:
+      - package_contents:
+          include:
+            - f3d/engine.h
+            - f3d/interactor.h
+            - f3d/options.h
+            - f3d/scene.h
+          lib:
+            - libf3d.a
+      - script:
+          - bash build_tests.sh
+        requirements:
+          build:
+            - ${{ compiler("cxx") }}
+            - cmake
+            - ninja
+          run:
+            - vtk >=9.7.2,<9.8
+        files:
+          recipe:
+            - build_tests.sh
+            - test_api.cpp
+
+  - package:
+      name: f3d-python
+      version: ${{ version }}
+    build:
+      script: build.sh
+      files:
+        include:
+          - lib/python*/site-packages/f3d/**
+        exclude:
+          - '**/__pycache__/**'
+          - '**/*.pyc'
+      python:
+        skip_pyc_compilation:
+          - '**/*.py'
+    requirements:
+      build:
+        - ${{ compiler("cxx") }}
+        - cross-python_${{ target_platform }}
+        - python
+        - pybind11 >=3
+        - cmake
+        - ninja
+      host:
+        - python-dev
+        - pybind11 >=3
+        - vtk >=9.7.2,<9.8
+        - nlohmann_json
+      run:
+        - python
+    tests:
+      - package_contents:
+          files:
+            - lib/python*/site-packages/f3d/__init__.py
+            - lib/python*/site-packages/f3d/pyf3d*.so
+      - script: pytester
+        requirements:
+          build:
+            - pytester
+          run:
+            - pytester-run
+        files:
+          recipe:
+            - test_f3d_python.py
+
+about:
+  homepage: https://f3d.app
+  repository: https://github.com/f3d-app/f3d
+  license: BSD-3-Clause
+  license_family: BSD-3-Clause
+  license_file: LICENSE.md
+  summary: Fast and minimalist 3D viewer, usable as a library
+  description: |
+    F3D is a fast and minimalist 3D viewer. The f3d package ships the static
+    library and headers; f3d-python provides its Python bindings.
+
+extra:
+  recipe-maintainers:
+    - Alex-PLACET
