@@ -1,0 +1,62 @@
+context:
+  name: uuid-utils
+  version: 1.2.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/u/uuid-utils/uuid_utils-${{ version }}.tar.gz
+  sha256: 8a8bd1120a8bc5a6656a1c580d66a050af430b05d017da526ec0b0a06715bf70
+  patches:
+    # upstream only excludes wasm32 from the mac_address dependency; wasm64
+    # also needs the random-node fallback (mac_address does not compile there)
+    - patches/0001-Exclude-wasm64-from-mac_address-dependency.patch
+
+build:
+  number: 0
+  files:
+    exclude:
+    - '**/*.pyi'
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - cross-python_${{ target_platform }}
+  - rust-nightly
+  - maturin
+  - pip
+  host:
+  - python-dev
+  - python
+  run:
+  - python
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_uuid_utils.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: BSD-3-Clause
+  license_file: LICENSE.md
+  summary: Fast, drop-in replacement for Python's uuid module, powered by Rust
+  homepage: https://github.com/aminalaee/uuid-utils
+  repository: https://github.com/aminalaee/uuid-utils
+  documentation: https://github.com/aminalaee/uuid-utils
