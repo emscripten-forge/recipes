@@ -12,13 +12,10 @@ source:
   patches:
   # psutil has no Emscripten build; it is only used for memory estimates.
   - patches/0001-make-psutil-optional.patch
-  # huggingface_hub needs hf-xet (compiled Rust); it is only used to download
-  # checkpoints. Without it, pass a local checkpoint via model_path=.
-  - patches/0002-make-huggingface-hub-optional.patch
-  - patches/0003-drop-psutil-and-huggingface-hub-requirements.patch
+  - patches/0002-drop-psutil-requirement.patch
 
 build:
-  number: 0
+  number: 1
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation --prefix=${PREFIX} -vv
 
@@ -37,6 +34,8 @@ requirements:
   - scipy
   - einops >=0.7
   - tqdm >=4.64.0
+  # Used to download checkpoints; available as a noarch Emscripten build.
+  - huggingface_hub
   # Optional upstream, used for the regressor's isotonic quantile fix
   # (crossing_method="isotonic"); without it tabicl silently falls back to sort.
   - numba
@@ -68,8 +67,9 @@ about:
     using in-context learning. The scikit-learn compatible TabICLClassifier and
     TabICLRegressor make predictions in a single forward pass.
 
-    This build does not include psutil or huggingface_hub. Checkpoints are not
-    downloaded automatically; download one yourself and pass it via model_path=.
+    This build does not include psutil (no Emscripten build; only used for
+    memory estimates). huggingface_hub is included, so checkpoints are
+    downloaded automatically unless a local one is passed via model_path=.
 
 extra:
   recipe-maintainers:

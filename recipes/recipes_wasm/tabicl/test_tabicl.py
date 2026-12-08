@@ -32,7 +32,7 @@ def _data(n=40, n_features=4):
     return X, rng
 
 
-def test_import_without_psutil_and_hub():
+def test_import_without_psutil():
     import tabicl
     from tabicl._model import inference
 
@@ -41,6 +41,8 @@ def test_import_without_psutil_and_hub():
     assert inference.psutil is None
     available_mb = inference.InferenceManager.get_available_cpu_memory(None)
     assert available_mb > 0
+    # huggingface_hub is a real dependency in this build.
+    import huggingface_hub  # noqa: F401
 
 
 def test_classifier_with_local_checkpoint(tmp_path):
@@ -97,11 +99,3 @@ def test_isotonic_quantile_fix_uses_numba():
     # PAVA pools the violating pair; the sort fallback would give 1, 2, 3, 4.
     torch.testing.assert_close(result, torch.tensor([[1.0, 2.5, 2.5, 4.0]]))
 
-
-def test_download_without_hub_gives_clear_error():
-    from tabicl import TabICLClassifier
-
-    X, rng = _data()
-    y = rng.integers(0, 2, size=len(X))
-    with pytest.raises(ImportError, match="model_path"):
-        TabICLClassifier(device="cpu").fit(X, y)
