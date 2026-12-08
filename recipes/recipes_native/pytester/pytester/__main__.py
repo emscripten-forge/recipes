@@ -30,6 +30,10 @@ def main():
         "--mode", choices=("worker", "worker-preloaded", "main"),
         help="Run one mode instead of all three (worker disables preloading).",
     )
+    parser.add_argument(
+        "--browser-channel",
+        help="Playwright Chromium channel, such as chrome or chromium.",
+    )
     args = parser.parse_args()
     print("Running the main function")
     # get the conda env from the env var "PREFIX"
@@ -105,6 +109,9 @@ def main():
             "================================================================================"
         )
         try:
+            backend_kwargs = backend_kwargs_factory()
+            if args.browser_channel is not None:
+                backend_kwargs["channel"] = args.browser_channel
             run(
                 conda_env=prefix,
                 relocate_prefix="/",
@@ -121,7 +128,7 @@ def main():
                 cache_dir=None,
                 use_cache=False,
                 host_work_dir=None,
-                backend_kwargs=backend_kwargs_factory(),
+                backend_kwargs=backend_kwargs,
             )
         except Exception as e:
             print(f"Test  backend : {backend_type}, preload_shared_libs: {preload_shared_libs} FAILED {e}")
