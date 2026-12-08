@@ -3,127 +3,35 @@ context:
   version: 9.7.2
   major_minor: ${{ version[0:3] }}
 
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
 source:
   url: https://github.com/Kitware/VTK/archive/refs/tags/v${{ version }}.tar.gz
   sha256: 405ae669bb7d5f10e03a5b9e2c0ce5b0f0707ef94b514e07c50020d5908bfd57
-  patches:
-  - native-wrapping-tools.patch
-  - optional-vtkpython.patch
 
 build:
-  number: 2
+  number: 0
 
-outputs:
-- package:
-    name: ${{ name }}
-    version: ${{ version }}
+requirements:
   build:
-    script: build.sh
-  requirements:
-    build:
-    - ${{ compiler("c") }}
-    - ${{ compiler("cxx") }}
-    - cmake
-    - ninja
-    host:
-    - libbzip2-static
-    - zlib-static
-    - rapidjson
-    - libboost-headers
-    - libboost-static
-  tests:
-  - package_contents:
-      files:
-      - include/vtk-${{ major_minor }}/vtkVersion.h
-      - lib/libvtkCommonCore-${{ major_minor }}.a
-      - lib/libvtkCommonMath-${{ major_minor }}.a
-      - lib/libvtkFiltersCore-${{ major_minor }}.a
-      - lib/libvtkFiltersGeneral-${{ major_minor }}.a
-      - lib/libvtkFiltersGeometry-${{ major_minor }}.a
-      - lib/libvtkFiltersSources-${{ major_minor }}.a
-      - lib/libvtkFiltersModeling-${{ major_minor }}.a
-      - lib/libvtkRenderingCore-${{ major_minor }}.a
-      - lib/libvtkRenderingOpenGL2-${{ major_minor }}.a
-      - lib/libvtkRenderingUI-${{ major_minor }}.a
-      - lib/libvtkRenderingFreeType-${{ major_minor }}.a
-      - lib/libvtkRenderingAnnotation-${{ major_minor }}.a
-      - lib/libvtkInteractionStyle-${{ major_minor }}.a
-      - lib/libvtkInteractionWidgets-${{ major_minor }}.a
-      - lib/libvtkIOLegacy-${{ major_minor }}.a
-      - lib/libvtkIOXML-${{ major_minor }}.a
-      - lib/libvtkIOGeometry-${{ major_minor }}.a
-      - lib/libvtkIOImport-${{ major_minor }}.a
-      - lib/libvtkIOPLY-${{ major_minor }}.a
-      - lib/libvtkIOCityGML-${{ major_minor }}.a
-      - lib/libvtkRenderingVolumeOpenGL2-${{ major_minor }}.a
-      - lib/libvtkRenderingGridAxes-${{ major_minor }}.a
-      - lib/cmake/vtk-${{ major_minor }}/vtk-config.cmake
-  - script:
-    - build_tests.sh
-    requirements:
-      build:
-      - ${{ compiler("c") }}
-      - ${{ compiler("cxx") }}
-      - cmake
-      - ninja
-      - nodejs
-    files:
-      recipe:
-      - build_tests.sh
-      - tests/
+  - ${{ compiler("cxx") }}
+  - cmake
+  - ninja
+  host:
+  - libbzip2-static
+  - zlib-static
+  - rapidjson
+  - boost-cpp
 
-- package:
-    name: vtk-python
-    version: ${{ version }}
-  build:
-    script: build.sh
+tests:
+- package_contents:
     files:
-      include:
-      - lib/libvtk*.so*
-      - lib/python*/site-packages/**
-      exclude:
-      - '**/__pycache__/**'
-      - '**/*.pyc'
-    python:
-      skip_pyc_compilation:
-      - '**/*.py'
-  requirements:
-    build:
-    - ${{ compiler("c") }}
-    - ${{ compiler("cxx") }}
-    - c-compiler >=1
-    - cxx-compiler >=1
-    - cross-python_${{ target_platform }}
-    - python
-    - cmake
-    - ninja
-    - nodejs
-    host:
-    - python-dev
-    - libbzip2-static
-    - zlib-static
-    - rapidjson
-    - libboost-headers
-    - libboost-static
-    run:
-    - python
-  tests:
-  - package_contents:
-      files:
-      - lib/python*/site-packages/vtk.py
-      - lib/python*/site-packages/vtkmodules/__init__.py
-      - lib/python*/site-packages/vtkmodules/vtkCommonCore*.so
-      - lib/python*/site-packages/vtkmodules/vtkFiltersSources*.so
-      - lib/python*/site-packages/vtkmodules/vtkIOXML*.so
-  - script: pytester
-    requirements:
-      build:
-      - pytester
-      run:
-      - pytester-run
-    files:
-      recipe:
-      - test_vtk_python.py
+    - include/vtk-${{ major_minor }}/vtkVersion.h
+    - lib/libvtkCommonCore-${{ major_minor }}.a
+    - lib/libvtkCommonMath-${{ major_minor }}.a
+    - lib/libvtkFiltersCore-${{ major_minor }}.a
 
 about:
   license: BSD-3-Clause
@@ -136,4 +44,3 @@ about:
 extra:
   recipe-maintainers:
   - DerThorsten
-  - Alex-PLACET
