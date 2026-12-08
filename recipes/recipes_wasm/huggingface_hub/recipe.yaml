@@ -1,0 +1,76 @@
+context:
+  name: huggingface_hub
+  version: 2.6.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  sha256: 791b73d55fb6f9a9472398f85d95497934d4c9edf22ac100dbd6053ba5fa6dcb
+
+build:
+  number: 0
+  noarch: python
+  # pure-python noarch package: install with the native build python
+  # (cross-python cannot be activated for target_platform=noarch)
+  script: python -m pip install . --no-deps --no-build-isolation --prefix=${PREFIX} -vv
+
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  # same python version as the (emscripten) host python, so pip installs
+  # into the matching lib/pythonX.Y/site-packages
+  - python ${{ python_min }}.*
+  - pip
+  - setuptools
+  host:
+  - python =${{ python_min }}
+  run:
+  - python >=${{ python_min }}
+  # same run deps as conda-forge, minus hf-xet:
+  # - hf-xet >=1.6.0,<2.0.0  # not available on emscripten-forge; it is only
+  #   an optional accelerator for Xet-backed downloads, not a strong requirement
+  - click >=8.4.2,<9.0.0
+  - filelock >=3.10.0
+  - fsspec >=2023.5.0
+  - httpx2 >=2.0.0,<3
+  # on emscripten, httpx2 imports httpx2_jsfetch at import time
+  # (httpx2/_transports/__init__.py), so the jsfetch transport is required
+  - httpx2-jsfetch >=0.1.3
+  - packaging >=20.9
+  - pyyaml >=5.1
+  - tqdm >=4.42.1
+  - typing_extensions >=4.1.0
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_import_huggingface_hub.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: target_platform=${{ host_platform }} generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://huggingface.co/docs/huggingface_hub/index
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: The official Python client for the Hugging Face Hub.
+  repository: https://github.com/huggingface/huggingface_hub
+  documentation: https://huggingface.co/docs/huggingface_hub/index
