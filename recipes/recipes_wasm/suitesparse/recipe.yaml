@@ -1,6 +1,33 @@
 context:
-  # version: "7.12.2"
-  version: "TODO versions should match conda-forge for all subpackages"
+  version: "7.12.3"
+  build: 0
+  amd_version: 3.3.4
+  btf_version: 2.3.3
+  camd_version: 3.3.5
+  ccolamd_version: 3.3.5
+  cholmod_version: 5.3.5
+  colamd_version: 3.3.5
+  cxsparse_version: 4.4.2
+  klu_version: 2.3.6
+  ldl_version: 3.3.3
+  mongoose_version: 3.3.6
+  paru_version: 1.1.1
+  rbio_version: 4.3.5
+  spex_version: 3.2.4
+  spqr_version: 4.3.6
+  umfpack_version: 6.3.8
+  # Same as conda-forge: build B for suitesparse x.y.z has build number XXYYZZBB,
+  # so a library whose own version did not change still sorts after the
+  # build from the previous suitesparse release.
+  version_major: ${{ (version | split("."))[0] | int }}
+  version_minor: ${{ (version | split("."))[1] | int }}
+  version_patch: ${{ (version | split("."))[2] | int }}
+  build_offset: >-
+    ${{
+        (version_major * 1000000)
+      + (version_minor * 10000)
+      + (version_patch * 100)
+    }}
 
 recipe:
   name: suitesparse
@@ -8,10 +35,12 @@ recipe:
 
 source:
   url: https://github.com/DrTimothyAldenDavis/SuiteSparse/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: 679412daa5f69af96d6976595c1ac64f252287a56e98cc4a8155d09cc7fd69e8
+  sha256: 158ee4ed2ce3fdcbf52c4e47e94b0d1a8ae13344b4a835991d78a3ad20f08086
+  patches:
+  - patches/0001-Add-hidden-Fortran-string-length-arguments.patch
 
 build:
-  number: 0
+  number: ${{ build + (build_offset | int) }}
 
 outputs:
 
@@ -30,23 +59,16 @@ outputs:
         - make
         - pkg-config
       host:
-        - openblas
-        - gmp
-        - mpfr
-      ignore_run_exports:
-        # Only the outputs that actually link these get them, declared by hand
-        # in `requirements.run` below. Otherwise every output (libamd, libbtf,
-        # ...) would inherit a dependency on openblas/gmp/mpfr from staging.
-        from_package:
-          - openblas
-          - gmp
-          - mpfr
+        - libblas-static
+        - liblapack-static
+        - gmp-static
+        - mpfr-static
 
   # ---------------------------------------------------------------------------
-  # SuiteSparse_config: needed by everything except GraphBLAS/LAGraph
+  # SuiteSparse_config: needed by everything else
   # ---------------------------------------------------------------------------
   - package:
-      name: libsuitesparseconfig
+      name: libsuitesparseconfig-static
       version: ${{ version }}
     inherit: suitesparse-build
     build:
@@ -64,10 +86,14 @@ outputs:
           files:
             - lib/libsuitesparseconfig.a
             - include/suitesparse/SuiteSparse_config.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libamd
-      version: ${{ version }}
+      name: libamd-static
+      version: ${{ amd_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -77,7 +103,7 @@ outputs:
         - lib/pkgconfig/AMD.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: BSD-3-Clause
       license_file: AMD/Doc/License.txt
@@ -86,10 +112,14 @@ outputs:
           files:
             - lib/libamd.a
             - include/suitesparse/amd.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libbtf
-      version: ${{ version }}
+      name: libbtf-static
+      version: ${{ btf_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -99,7 +129,7 @@ outputs:
         - lib/pkgconfig/BTF.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: LGPL-2.1-or-later
       license_file: BTF/Doc/License.txt
@@ -108,10 +138,14 @@ outputs:
           files:
             - lib/libbtf.a
             - include/suitesparse/btf.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libcamd
-      version: ${{ version }}
+      name: libcamd-static
+      version: ${{ camd_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -121,7 +155,7 @@ outputs:
         - lib/pkgconfig/CAMD.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: BSD-3-Clause
       license_file: CAMD/Doc/License.txt
@@ -130,10 +164,14 @@ outputs:
           files:
             - lib/libcamd.a
             - include/suitesparse/camd.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libccolamd
-      version: ${{ version }}
+      name: libccolamd-static
+      version: ${{ ccolamd_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -143,7 +181,7 @@ outputs:
         - lib/pkgconfig/CCOLAMD.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: BSD-3-Clause
       license_file: CCOLAMD/Doc/License.txt
@@ -152,10 +190,14 @@ outputs:
           files:
             - lib/libccolamd.a
             - include/suitesparse/ccolamd.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libcolamd
-      version: ${{ version }}
+      name: libcolamd-static
+      version: ${{ colamd_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -165,7 +207,7 @@ outputs:
         - lib/pkgconfig/COLAMD.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: BSD-3-Clause
       license_file: COLAMD/Doc/License.txt
@@ -174,10 +216,14 @@ outputs:
           files:
             - lib/libcolamd.a
             - include/suitesparse/colamd.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libcholmod
-      version: ${{ version }}
+      name: libcholmod-static
+      version: ${{ cholmod_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -187,12 +233,13 @@ outputs:
         - lib/pkgconfig/CHOLMOD.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
-        - ${{ pin_subpackage('libamd', exact=True) }}
-        - ${{ pin_subpackage('libcamd', exact=True) }}
-        - ${{ pin_subpackage('libcolamd', exact=True) }}
-        - ${{ pin_subpackage('libccolamd', exact=True) }}
-        - openblas
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
+        - ${{ pin_subpackage('libamd-static', exact=True) }}
+        - ${{ pin_subpackage('libcamd-static', exact=True) }}
+        - ${{ pin_subpackage('libcolamd-static', exact=True) }}
+        - ${{ pin_subpackage('libccolamd-static', exact=True) }}
+        - libblas-static
+        - liblapack-static
     about:
       # CHOLMOD bundles a modified copy of METIS 5.0.1
       license: LGPL-2.1-or-later AND GPL-2.0-or-later AND Apache-2.0
@@ -204,10 +251,14 @@ outputs:
           files:
             - lib/libcholmod.a
             - include/suitesparse/cholmod.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libcxsparse
-      version: ${{ version }}
+      name: libcxsparse-static
+      version: ${{ cxsparse_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -217,7 +268,7 @@ outputs:
         - lib/pkgconfig/CXSparse.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: LGPL-2.1-or-later
       license_file: CXSparse/Doc/License.txt
@@ -226,10 +277,14 @@ outputs:
           files:
             - lib/libcxsparse.a
             - include/suitesparse/cs.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libklu
-      version: ${{ version }}
+      name: libklu-static
+      version: ${{ klu_version }}
     inherit: suitesparse-build
     build:
       # KLU also ships the optional KLU_CHOLMOD library
@@ -244,11 +299,11 @@ outputs:
         - lib/pkgconfig/KLU_CHOLMOD.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
-        - ${{ pin_subpackage('libamd', exact=True) }}
-        - ${{ pin_subpackage('libbtf', exact=True) }}
-        - ${{ pin_subpackage('libcolamd', exact=True) }}
-        - ${{ pin_subpackage('libcholmod', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
+        - ${{ pin_subpackage('libamd-static', exact=True) }}
+        - ${{ pin_subpackage('libbtf-static', exact=True) }}
+        - ${{ pin_subpackage('libcolamd-static', exact=True) }}
+        - ${{ pin_subpackage('libcholmod-static', exact=True) }}
     about:
       license: LGPL-2.1-or-later
       license_file: KLU/Doc/License.txt
@@ -258,10 +313,14 @@ outputs:
             - lib/libklu.a
             - lib/libklu_cholmod.a
             - include/suitesparse/klu.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libldl
-      version: ${{ version }}
+      name: libldl-static
+      version: ${{ ldl_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -271,7 +330,7 @@ outputs:
         - lib/pkgconfig/LDL.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: LGPL-2.1-or-later
       license_file: LDL/Doc/License.txt
@@ -280,10 +339,14 @@ outputs:
           files:
             - lib/libldl.a
             - include/suitesparse/ldl.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libumfpack
-      version: ${{ version }}
+      name: libumfpack-static
+      version: ${{ umfpack_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -293,10 +356,10 @@ outputs:
         - lib/pkgconfig/UMFPACK.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
-        - ${{ pin_subpackage('libamd', exact=True) }}
-        - ${{ pin_subpackage('libcholmod', exact=True) }}
-        - openblas
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
+        - ${{ pin_subpackage('libamd-static', exact=True) }}
+        - ${{ pin_subpackage('libcholmod-static', exact=True) }}
+        - libblas-static
     about:
       license: GPL-2.0-or-later
       license_file: UMFPACK/Doc/License.txt
@@ -305,10 +368,24 @@ outputs:
           files:
             - lib/libumfpack.a
             - include/suitesparse/umfpack.h
+      - script:
+          - emcc test_umfpack.c -o test_umfpack.js -I${PREFIX}/include -L${PREFIX}/lib -lumfpack -lcholmod -lamd -lcamd -lcolamd -lccolamd -lsuitesparseconfig -llapack -lblas -lflang_rt.runtime -lm -Wl,--fatal-warnings
+          - node test_umfpack.js
+        requirements:
+          build:
+            - ${{ compiler('c') }}
+            - nodejs
+        files:
+          recipe:
+            - test_umfpack.c
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libparu
-      version: ${{ version }}
+      name: libparu-static
+      version: ${{ paru_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -318,10 +395,10 @@ outputs:
         - lib/pkgconfig/ParU.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
-        - ${{ pin_subpackage('libcholmod', exact=True) }}
-        - ${{ pin_subpackage('libumfpack', exact=True) }}
-        - openblas
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
+        - ${{ pin_subpackage('libcholmod-static', exact=True) }}
+        - ${{ pin_subpackage('libumfpack-static', exact=True) }}
+        - libblas-static
     about:
       license: GPL-3.0-or-later
       license_file: ParU/LICENSE.txt
@@ -330,10 +407,14 @@ outputs:
           files:
             - lib/libparu.a
             - include/suitesparse/ParU.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: librbio
-      version: ${{ version }}
+      name: librbio-static
+      version: ${{ rbio_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -343,7 +424,7 @@ outputs:
         - lib/pkgconfig/RBio.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: GPL-2.0-or-later
       license_file: RBio/Doc/License.txt
@@ -352,10 +433,14 @@ outputs:
           files:
             - lib/librbio.a
             - include/suitesparse/RBio.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libspex
-      version: ${{ version }}
+      name: libspex-static
+      version: ${{ spex_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -365,11 +450,11 @@ outputs:
         - lib/pkgconfig/SPEX.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
-        - ${{ pin_subpackage('libamd', exact=True) }}
-        - ${{ pin_subpackage('libcolamd', exact=True) }}
-        - gmp
-        - mpfr
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
+        - ${{ pin_subpackage('libamd-static', exact=True) }}
+        - ${{ pin_subpackage('libcolamd-static', exact=True) }}
+        - gmp-static
+        - mpfr-static
     about:
       license: GPL-2.0-or-later OR LGPL-3.0-or-later
       license_file: SPEX/LICENSE.txt
@@ -378,10 +463,14 @@ outputs:
           files:
             - lib/libspex.a
             - include/suitesparse/SPEX.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: libspqr
-      version: ${{ version }}
+      name: libspqr-static
+      version: ${{ spqr_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -393,9 +482,10 @@ outputs:
         - lib/pkgconfig/SPQR.pc
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
-        - ${{ pin_subpackage('libcholmod', exact=True) }}
-        - openblas
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
+        - ${{ pin_subpackage('libcholmod-static', exact=True) }}
+        - libblas-static
+        - liblapack-static
     about:
       license: GPL-2.0-or-later
       license_file: SPQR/Doc/License.txt
@@ -404,10 +494,14 @@ outputs:
           files:
             - lib/libspqr.a
             - include/suitesparse/SuiteSparseQR_C.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
-      name: suitesparse-mongoose
-      version: ${{ version }}
+      name: suitesparse-mongoose-static
+      version: ${{ mongoose_version }}
     inherit: suitesparse-build
     build:
       files:
@@ -418,7 +512,7 @@ outputs:
         - bin/suitesparse_mongoose*
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
     about:
       license: GPL-3.0-only
       license_file: Mongoose/Doc/License.txt
@@ -427,86 +521,38 @@ outputs:
           files:
             - lib/libsuitesparse_mongoose.a
             - include/suitesparse/Mongoose.hpp
-
-  # ---------------------------------------------------------------------------
-  # GraphBLAS and LAGraph. These do not depend on SuiteSparse_config and are by
-  # far the largest pieces, so splitting them out is where most of the win is.
-  # conda-forge builds them from a separate feedstock; if you would rather do
-  # the same here, drop `graphblas`/`lagraph` from SUITESPARSE_ENABLE_PROJECTS
-  # in build.sh and delete these two outputs.
-  # ---------------------------------------------------------------------------
-  - package:
-      name: libgraphblas
-      version: ${{ version }}
-    inherit: suitesparse-build
-    build:
-      files:
-        - include/suitesparse/GraphBLAS.h
-        - lib/libgraphblas.a
-        - lib/cmake/GraphBLAS/**
-        - lib/pkgconfig/GraphBLAS.pc
-    about:
-      license: Apache-2.0
-      license_file: GraphBLAS/LICENSE
-    tests:
-      - package_contents:
-          files:
-            - lib/libgraphblas.a
-            - include/suitesparse/GraphBLAS.h
-
-  - package:
-      name: liblagraph
-      version: ${{ version }}
-    inherit: suitesparse-build
-    build:
-      files:
-        - include/suitesparse/LAGraph.h
-        - include/suitesparse/LAGraphX.h
-        - lib/liblagraph.a
-        - lib/liblagraphx.a
-        - lib/cmake/LAGraph/**
-        - lib/pkgconfig/LAGraph.pc
-    requirements:
-      run:
-        - ${{ pin_subpackage('libgraphblas', exact=True) }}
-    about:
-      license: BSD-2-Clause
-      license_file: LAGraph/LICENSE
-    tests:
-      - package_contents:
-          files:
-            - lib/liblagraph.a
-            - include/suitesparse/LAGraph.h
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   # ---------------------------------------------------------------------------
   # Metapackage. Contains no files, just pulls in the classic SuiteSparse set.
   # `inherit: null` keeps it from picking up the staged files.
-  # GraphBLAS/LAGraph are deliberately left out so that `suitesparse` stays
-  # small, matching what conda-forge's `suitesparse` metapackage contains.
   # ---------------------------------------------------------------------------
   - package:
-      name: suitesparse
+      name: suitesparse-static
       version: ${{ version }}
     inherit: null
     build:
       files: []
     requirements:
       run:
-        - ${{ pin_subpackage('libsuitesparseconfig', exact=True) }}
-        - ${{ pin_subpackage('libamd', exact=True) }}
-        - ${{ pin_subpackage('libbtf', exact=True) }}
-        - ${{ pin_subpackage('libcamd', exact=True) }}
-        - ${{ pin_subpackage('libccolamd', exact=True) }}
-        - ${{ pin_subpackage('libcolamd', exact=True) }}
-        - ${{ pin_subpackage('libcholmod', exact=True) }}
-        - ${{ pin_subpackage('libcxsparse', exact=True) }}
-        - ${{ pin_subpackage('libklu', exact=True) }}
-        - ${{ pin_subpackage('libldl', exact=True) }}
-        - ${{ pin_subpackage('libumfpack', exact=True) }}
-        - ${{ pin_subpackage('libparu', exact=True) }}
-        - ${{ pin_subpackage('librbio', exact=True) }}
-        - ${{ pin_subpackage('libspex', exact=True) }}
-        - ${{ pin_subpackage('libspqr', exact=True) }}
+        - ${{ pin_subpackage('libsuitesparseconfig-static', exact=True) }}
+        - ${{ pin_subpackage('libamd-static', exact=True) }}
+        - ${{ pin_subpackage('libbtf-static', exact=True) }}
+        - ${{ pin_subpackage('libcamd-static', exact=True) }}
+        - ${{ pin_subpackage('libccolamd-static', exact=True) }}
+        - ${{ pin_subpackage('libcolamd-static', exact=True) }}
+        - ${{ pin_subpackage('libcholmod-static', exact=True) }}
+        - ${{ pin_subpackage('libcxsparse-static', exact=True) }}
+        - ${{ pin_subpackage('libklu-static', exact=True) }}
+        - ${{ pin_subpackage('libldl-static', exact=True) }}
+        - ${{ pin_subpackage('libumfpack-static', exact=True) }}
+        - ${{ pin_subpackage('libparu-static', exact=True) }}
+        - ${{ pin_subpackage('librbio-static', exact=True) }}
+        - ${{ pin_subpackage('libspex-static', exact=True) }}
+        - ${{ pin_subpackage('libspqr-static', exact=True) }}
     tests:
       # The metapackage carries no files of its own, only dependencies, so
       # there is nothing to look for. `strict` inverts the check: it fails if
@@ -519,10 +565,11 @@ outputs:
 about:
   homepage: https://people.engr.tamu.edu/davis/suitesparse.html
   repository: https://github.com/DrTimothyAldenDavis/SuiteSparse
-  license: BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later AND GPL-3.0-only AND (LGPL-3.0-or-later OR GPL-2.0-or-later)
+  license: BSD-3-Clause AND Apache-2.0 AND LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later AND GPL-3.0-only AND (LGPL-3.0-or-later OR GPL-2.0-or-later)
   license_file: LICENSE.txt
   summary: a suite of sparse matrix algorithms authored or co-authored by Tim Davis, Texas A&M University
 
 extra:
   recipe-maintainers:
     - wangyenshu
+    - arjxn-py
