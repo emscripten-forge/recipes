@@ -2,4 +2,5 @@
 
 
 CMAKE_ARGS="-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON"
-${PYTHON} -m pip install .
+# Stripping can reorder wasm sections and break dynamic loading.
+${PYTHON} -m pip install . -Cinstall.strip=false
