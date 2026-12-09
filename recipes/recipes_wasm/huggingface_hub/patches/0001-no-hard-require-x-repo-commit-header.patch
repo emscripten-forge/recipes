@@ -1,0 +1,33 @@
+diff --git a/src/huggingface_hub/file_download.py b/src/huggingface_hub/file_download.py
+index ddf4ee6..9f30315 100644
+--- a/src/huggingface_hub/file_download.py
++++ b/src/huggingface_hub/file_download.py
+@@ -1821,13 +1821,22 @@ def _get_metadata_or_catch_error(
+             # Commit hash must exist
+             commit_hash = metadata.commit_hash
+             if commit_hash is None:
+-                raise FileMetadataError(
+-                    f"Response from {url} is missing the '{constants.HUGGINGFACE_HEADER_X_REPO_COMMIT}' header, so it"
+-                    " does not seem to be served by a Hugging Face Hub endpoint. If HF_ENDPOINT is set, check that it"
+-                    " points to a Hub-compatible endpoint. Otherwise, check your firewall and proxy settings and make"
+-                    " sure your SSL certificates are updated."
++                # The X-Repo-Commit header may be missing even when talking to a
++                # genuine Hub endpoint: browsers/WASM sandboxes cannot observe
++                # headers on redirect (3xx) responses (opaque-redirect filtering
++                # in fetch, transparent following in XHR), and large/xet files
++                # are served via a 302 to a signed CDN URL. Do not hard-require
++                # the header; fall back to the etag (or a placeholder) as cache
++                # key. This weakens reproducibility guarantees (cache entries are
++                # no longer tied to an immutable commit hash).
++                logger.warning(
++                    f"Response from {url} is missing the '{constants.HUGGINGFACE_HEADER_X_REPO_COMMIT}' header. "
++                    "Falling back to the etag for cache naming; reproducibility guarantees are weakened. "
++                    "This is expected in browser/WASM environments where redirect-response headers are not exposed."
+                 )
+-            _validate_commit_hash(commit_hash)
++                commit_hash = metadata.etag or "unknown"
++            else:
++                _validate_commit_hash(commit_hash)
+ 
+             # Etag must exist
+             # If we don't have any of those, raise an error.
