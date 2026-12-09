@@ -21,18 +21,18 @@ Date:   Mon Jul 27 16:33:29 2026 -0400
     DEREF_U64 are no longer assignable, so the six lvalue uses become
     SET_F64 / SET_U64.
 
-    [rebased onto libffi 3.4.7, which dropped the -sWASM_BIGINT=0 paths]
+    [rebased onto libffi 3.5.2: src/wasm32 became src/wasm]
 
-diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
---- a/src/wasm32/ffi.c
-+++ b/src/wasm32/ffi.c
-@@ -51,8 +51,20 @@
+diff --git a/src/wasm/ffi.c b/src/wasm/ffi.c
+--- a/src/wasm/ffi.c
++++ b/src/wasm/ffi.c
+@@ -51,9 +51,21 @@
  #define DEREF_S32(addr, offset) HEAP32[(addr >> 2) + offset]
  
  #define DEREF_F32(addr, offset) HEAPF32[(addr >> 2) + offset]
 -#define DEREF_F64(addr, offset) HEAPF64[(addr >> 3) + offset]
 -#define DEREF_U64(addr, offset) HEAPU64[(addr >> 3) + offset]
-+
+ 
 +// 8-byte values are read and written through a DataView rather than HEAPF64 /
 +// HEAPU64, because a typed-array index silently rounds the address down to the
 +// element size. Callers are not required to give us 8-byte-aligned storage: a
@@ -46,10 +46,11 @@ diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
 +#define SET_F64(addr, offset, value) VIEW_64.setFloat64((addr) + 8 * (offset), value, true)
 +#define DEREF_U64(addr, offset) VIEW_64.getBigUint64((addr) + 8 * (offset), true)
 +#define SET_U64(addr, offset, value) VIEW_64.setBigUint64((addr) + 8 * (offset), BigInt(value), true)
- 
++
  #define CHECK_FIELD_OFFSET(struct, field, offset)                                  \
    _Static_assert(                                                                  \
-@@ -378,7 +390,7 @@
+     offsetof(struct, field) == offset,                                             \
+@@ -444,7 +456,7 @@
      DEREF_F32(rvalue, 0) = result;
      break;
    case FFI_TYPE_DOUBLE:
@@ -58,37 +59,37 @@ diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
      break;
    case FFI_TYPE_UINT8:
    case FFI_TYPE_SINT8:
-@@ -390,7 +402,7 @@
+@@ -456,7 +468,7 @@
      break;
    case FFI_TYPE_UINT64:
    case FFI_TYPE_SINT64:
 -    DEREF_U64(rvalue, 0) = result;
 +    SET_U64(rvalue, 0, result);
      break;
-   case FFI_TYPE_COMPLEX:
-     throw new Error('complex ret marshalling nyi');
-@@ -605,20 +617,20 @@
+   case FFI_TYPE_POINTER:
+     DEREF_PTR(rvalue, 0) = result;
+@@ -703,20 +715,20 @@
        case FFI_TYPE_DOUBLE:
          STACK_ALLOC(cur_ptr, 8, 8);
-         DEREF_U32(args_ptr, carg_idx) = cur_ptr;
+         DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(cur_ptr);
 -        DEREF_F64(cur_ptr, 0) = cur_arg;
 +        SET_F64(cur_ptr, 0, cur_arg);
          break;
        case FFI_TYPE_UINT64:
        case FFI_TYPE_SINT64:
          STACK_ALLOC(cur_ptr, 8, 8);
-         DEREF_U32(args_ptr, carg_idx) = cur_ptr;
+         DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(cur_ptr);
 -        DEREF_U64(cur_ptr, 0) = cur_arg;
 +        SET_U64(cur_ptr, 0, cur_arg);
          break;
        case FFI_TYPE_LONGDOUBLE:
          STACK_ALLOC(cur_ptr, 16, 8);
-         DEREF_U32(args_ptr, carg_idx) = cur_ptr;
+         DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(cur_ptr);
 -        DEREF_U64(cur_ptr, 0) = cur_arg;
 +        SET_U64(cur_ptr, 0, cur_arg);
          cur_arg = args[jsarg_idx++];
 -        DEREF_U64(cur_ptr, 1) = cur_arg;
 +        SET_U64(cur_ptr, 1, cur_arg);
          break;
-       }
-     }
+       case FFI_TYPE_POINTER:
+         STACK_ALLOC(cur_ptr, __SIZEOF_POINTER__, __SIZEOF_POINTER__);
