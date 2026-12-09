@@ -9,9 +9,16 @@ package:
 source:
   url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
   sha256: 791b73d55fb6f9a9472398f85d95497934d4c9edf22ac100dbd6053ba5fa6dcb
+  patches:
+  # Browsers/WASM sandboxes cannot observe headers on 3xx redirect responses
+  # (opaque-redirect filtering), so X-Repo-Commit is missing for LFS/xet files
+  # served via a 302 to the CDN. Do not hard-require it; fall back to the etag
+  # for cache naming (weakens reproducibility guarantees).
+  # See https://github.com/huggingface/huggingface_hub/issues/5563
+  - patches/0001-no-hard-require-x-repo-commit-header.patch
 
 build:
-  number: 0
+  number: 1
   noarch: python
   # pure-python noarch package: install with the native build python
   # (cross-python cannot be activated for target_platform=noarch)
