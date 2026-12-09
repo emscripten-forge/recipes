@@ -1,0 +1,52 @@
+context:
+  name: occt
+  version: 7.9.3
+
+package:
+  name: occt-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V${{ version | replace('.', '_') }}.tar.gz
+  sha256: 5ecf094ec6b12d5413dfb851d8c3590c354058aee556e32e408bdfbf8c357d57
+  patches:
+  - patches/0001-No-OCC_CONVERT_SIGNALS-on-Emscripten.patch
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+  host:
+  - freetype
+
+tests:
+- package_contents:
+    files:
+    - include/opencascade/Standard_Version.hxx
+    - lib/libTKernel.a
+    - lib/libTKOffset.a
+    - lib/libTKDESTEP.a
+    - lib/libTKXCAF.a
+# OCCT's Standard_Mutex calls pthread_mutex_*; Emscripten's non-threaded
+# libc stubs them, so the static libs stay single-threaded.
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://dev.opencascade.org/
+  repository: https://github.com/Open-Cascade-SAS/OCCT
+  license: LGPL-2.1-only WITH OCCT-exception-1.0
+  license_file:
+  - LICENSE_LGPL_21.txt
+  - OCCT_LGPL_EXCEPTION.txt
+  summary: Open CASCADE Technology, a 3D CAD/CAM/CAE kernel (static toolkits for gmsh)
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
