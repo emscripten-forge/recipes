@@ -1,0 +1,23 @@
+diff --git a/meson.build b/meson.build
+index 2141a9b..4f9f189 100644
+--- a/meson.build
++++ b/meson.build
+@@ -107,15 +107,16 @@ if plat == 'emscripten-pygbag'
+ elif plat == 'emscripten-pyodide'
+     # Check out before-build attribute in [tool.cibuildwheel.pyodide] section
+     # of pyproject.toml to see how these dependencies were installed.
+-    wasm_exceptions = ['-fwasm-exceptions', '-sSUPPORT_LONGJMP=wasm', '-sRELOCATABLE=1']
++    wasm_exceptions = ['-fwasm-exceptions', '-sSUPPORT_LONGJMP=wasm']
+     add_global_arguments(wasm_exceptions, language: 'c')
+     add_global_link_arguments(wasm_exceptions, language: 'c')
+ 
+     sdl_flags = ['-sUSE_SDL=2']
+     freetype_flags = ['-sUSE_FREETYPE=1']
++    # SDL2 itself (and libhtml5) is not linked in: the pyjs runtime exports it
+     sdl_dep = declare_dependency(
+         compile_args: sdl_flags,
+-        link_args: sdl_flags + ['-lSDL2', '-lhtml5'],
++        link_args: sdl_flags,
+     )
+     sdl_image_dep = declare_dependency(
+         link_args: [
