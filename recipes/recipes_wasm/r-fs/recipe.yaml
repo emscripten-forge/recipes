@@ -12,16 +12,14 @@ source:
   - https://cloud.r-project.org/src/contrib/${{ name }}_${{ version }}.tar.gz
   - https://cran.r-project.org/src/contrib/Archive/${{ name }}/${{ name }}_${{ version }}.tar.gz
   sha256: 7088af1117d65c4ceb144b532e323f197fc8243b1d704bf6edf40774789829cd
-  patches:
-  # Sourced from https://github.com/r-wasm/fs/tree/webr
-  - patches/0001-Modify-vendored-libuv-source-for-webR-compat.patch
-  - patches/0002-Add-Makevars-for-webR.patch
-  # Select Emscripten as the target
-  - patches/0003-Set-UNAME-to-Emscripten.patch
 
 build:
   number: 0
   script: |
+    tar xf tools/libuv-v1.52.0.tar.gz -C src
+    patch -d src/libuv-v1.52.0 -p1 < "$RECIPE_DIR/patches/libuv-emscripten.patch"
+    cp "$RECIPE_DIR/Makevars.wasm" src/Makevars.vendor
+    export USE_BUNDLED_LIBUV=1
     $R CMD INSTALL \
     --no-docs \
     --no-html \
@@ -33,6 +31,9 @@ build:
 requirements:
   build:
   - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - patch
   - cross-r-base ==${{ r_base }}
   - pkg-config
   host:
