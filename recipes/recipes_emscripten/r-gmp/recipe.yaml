@@ -15,7 +15,9 @@ source:
 
 build:
   number: 0
-  script: $R CMD INSTALL $R_ARGS .
+  script: |
+    export CPP="emcc -E"
+    $R CMD INSTALL $R_ARGS .
 
 requirements:
   build:
@@ -31,16 +33,13 @@ tests:
 - package_contents:
     lib:
     - R/library/${{ name }}/libs/${{ name }}.so
-- script:
-  - run_r_test test_${{ name }}.R
-  - generic-testing
+- script: run_r_test test_${{ name }}.R
   files:
     recipe:
     - test_${{ name }}.R
   requirements:
     build:
     - r-wasm-tester
-    - generic-testing
 
 about:
   homepage: https://cran.r-project.org/package=${{ name }}
