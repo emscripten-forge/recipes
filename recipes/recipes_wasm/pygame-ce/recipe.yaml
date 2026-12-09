@@ -11,10 +11,9 @@ source:
   sha256: 3c8e69088ead310037972c391306ea58e74d7296b35d1890067749235fd554ba
   patches:
   # pygame-ce's emscripten build (the one for Pyodide): drop -sRELOCATABLE=1
-  # (as Pyodide does) and do not link SDL2 / libhtml5 into pygame: the pyjs
-  # runtime exports SDL2. (A memory64 side module with SDL2's EM_ASM code
-  # also fails in wasm-opt.)
-  - patches/0001-emscripten-sdl2-from-the-pyjs-runtime.patch
+  # (as Pyodide does) and link with -Bsymbolic: the SDL2 linked into pygame
+  # binds to itself, not to the SDL (2 or 3) the pyjs runtime exports
+  - patches/0001-emscripten-own-sdl2-bsymbolic.patch
   # tp_init returns int, not intptr_t: on wasm64 that is another function
   # signature (creating a Surface trapped: "function signature mismatch")
   - patches/0002-surface_init-returns-int.patch
@@ -47,8 +46,6 @@ requirements:
   - python-dev
   run:
   - python
-  # the runtime pygame runs in: it exports SDL2
-  - pyjs >=6.2
 
 tests:
 - script: pytester
@@ -72,7 +69,7 @@ about:
   license: LGPL-2.1-only
   license_file:
   - docs/LGPL.txt
-  # SDL2_image / _mixer / _ttf and their codecs are linked statically
+  # SDL2, SDL2_image / _mixer / _ttf and their codecs are linked statically
   - docs/licenses/
   summary: Python Game Development (the pygame community edition)
 
