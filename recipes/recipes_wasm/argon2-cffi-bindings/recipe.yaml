@@ -9,10 +9,14 @@ package:
 source:
 - url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
   sha256: 63505c71542a44b68b1e38060450fb006404170da375feb31af153e7f9c6205d
+  patches:
+  - patches/cmake-cross-python.patch
 
 build:
   number: 0
-  script: ${{ PYTHON }} -m pip install .
+  script:
+    - export CMAKE_ARGS="${CMAKE_ARGS} -DPython_EXECUTABLE=${BUILD_PREFIX}/venv/cross/bin/python"
+    - ${{ PYTHON }} -m pip install . ${PIP_ARGS} -Cwheel.py-api= -Cinstall.strip=false
 
 requirements:
   build:
@@ -24,6 +28,8 @@ requirements:
   - setuptools_scm>=6.2
   - cffi>=1.0.1
   - pip
+  - cmake
+  - ninja
   - scikit-build-core
   host:
   - python-dev
