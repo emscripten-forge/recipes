@@ -12,7 +12,11 @@ source:
 
 build:
   number: 0
-  script: ${PYTHON} -m pip install . -vvv
+  script:
+  # The cffi part (_openssl.c) is built with Py_LIMITED_API, where Python.h no longer
+  # includes string.h, and the wasm openssl headers do not either (memset is used)
+  - export CFLAGS="${CFLAGS} -include string.h"
+  - ${PYTHON} -m pip install . -vvv
 
   files:
     exclude:
@@ -27,6 +31,7 @@ requirements:
   build:
   - ${{compiler('cxx')}}
   - cross-python_${{target_platform}}
+  - pip
   - cffi
   - openssl
   - setuptools-rust
