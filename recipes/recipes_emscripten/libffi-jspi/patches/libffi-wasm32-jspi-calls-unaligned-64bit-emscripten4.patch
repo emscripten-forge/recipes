@@ -18,11 +18,11 @@ Subject: wasm32: calls without JavaScript frames (JSPI), unaligned 64-bit values
   _malloc/_free, which Emscripten 4 only provides on request
   ("stackSave is not defined"); it now calls exported C helpers.
 
-Rebased onto libffi 3.4.7, which dropped the -sWASM_BIGINT=0 paths.
+Rebased onto libffi 3.5.2 (src/wasm32 became src/wasm).
 ---
-diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
---- a/src/wasm32/ffi.c
-+++ b/src/wasm32/ffi.c
+diff --git a/src/wasm/ffi.c b/src/wasm/ffi.c
+--- a/src/wasm/ffi.c
++++ b/src/wasm/ffi.c
 @@ -29,6 +29,7 @@
  
  #include <stdlib.h>
@@ -31,7 +31,7 @@ diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
  
  #include <emscripten/emscripten.h>
  
-@@ -41,7 +42,31 @@
+@@ -41,8 +42,32 @@
  
  #define EM_JS_MACROS(ret, name, args, body...) EM_JS(ret, name, args, body)
  
@@ -59,18 +59,19 @@ diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
 +#define stackSave() _ffi_wasm_stack_save()
 +#define stackRestore(sp) _ffi_wasm_stack_restore(sp)
 +#define stackAlloc(size) _ffi_wasm_stack_alloc(size)
-+
-+EM_JS_DEPS(libffi, "$getWasmTableEntry,$setWasmTableEntry,$getEmptyTableSlot,$convertJsFunctionToWasm,$wasmTable");
  
++EM_JS_DEPS(libffi, "$getWasmTableEntry,$setWasmTableEntry,$getEmptyTableSlot,$convertJsFunctionToWasm,$wasmTable");
++
  #define DEREF_U8(addr, offset) HEAPU8[addr + offset]
  #define DEREF_S8(addr, offset) HEAP8[addr + offset]
-@@ -51,8 +76,20 @@
+ #define DEREF_U16(addr, offset) HEAPU16[(addr >> 1) + offset]
+@@ -51,9 +76,21 @@
  #define DEREF_S32(addr, offset) HEAP32[(addr >> 2) + offset]
  
  #define DEREF_F32(addr, offset) HEAPF32[(addr >> 2) + offset]
 -#define DEREF_F64(addr, offset) HEAPF64[(addr >> 3) + offset]
 -#define DEREF_U64(addr, offset) HEAPU64[(addr >> 3) + offset]
-+
+ 
 +// 8-byte values are read and written through a DataView rather than HEAPF64 /
 +// HEAPU64, because a typed-array index silently rounds the address down to the
 +// element size. Callers are not required to give us 8-byte-aligned storage: a
@@ -84,21 +85,22 @@ diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
 +#define SET_F64(addr, offset, value) VIEW_64.setFloat64((addr) + 8 * (offset), value, true)
 +#define DEREF_U64(addr, offset) VIEW_64.getBigUint64((addr) + 8 * (offset), true)
 +#define SET_U64(addr, offset, value) VIEW_64.setBigUint64((addr) + 8 * (offset), BigInt(value), true)
- 
++
  #define CHECK_FIELD_OFFSET(struct, field, offset)                                  \
    _Static_assert(                                                                  \
-@@ -90,6 +127,10 @@
+     offsetof(struct, field) == offset,                                             \
+@@ -146,16 +183,31 @@
  #include <stddef.h>
  
  #define VARARGS_FLAG 1
 +/* cif->flags above VARARGS_FLAG: table index of the call trampoline */
 +#define TRAMPOLINE_SHIFT 1
-+
-+ffi_status FFI_HIDDEN ffi_prep_cif_machdep_js(ffi_cif *cif);
  
++ffi_status FFI_HIDDEN ffi_prep_cif_machdep_js(ffi_cif *cif);
++
  #define FFI_OK_MACRO 0
  _Static_assert(FFI_OK_MACRO == FFI_OK, "FFI_OK must be 0");
-@@ -97,9 +138,20 @@
+ 
  #define FFI_BAD_TYPEDEF_MACRO 1
  _Static_assert(FFI_BAD_TYPEDEF_MACRO == FFI_BAD_TYPEDEF, "FFI_BAD_TYPEDEF must be 1");
  
@@ -116,10 +118,10 @@ diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
 +ffi_status FFI_HIDDEN
 +ffi_prep_cif_machdep_js(ffi_cif *cif)
 +{
-   if (cif->abi != FFI_WASM32_EMSCRIPTEN)
+   if (cif->abi != FFI_EMSCRIPTEN_ABI)
      return FFI_BAD_ABI;
    // This is called after ffi_prep_cif_machdep_var so we need to avoid
-@@ -378,7 +430,7 @@
+@@ -444,7 +496,7 @@
      DEREF_F32(rvalue, 0) = result;
      break;
    case FFI_TYPE_DOUBLE:
@@ -128,16 +130,16 @@ diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
      break;
    case FFI_TYPE_UINT8:
    case FFI_TYPE_SINT8:
-@@ -390,7 +442,7 @@
+@@ -456,7 +508,7 @@
      break;
    case FFI_TYPE_UINT64:
    case FFI_TYPE_SINT64:
 -    DEREF_U64(rvalue, 0) = result;
 +    SET_U64(rvalue, 0, result);
      break;
-   case FFI_TYPE_COMPLEX:
-     throw new Error('complex ret marshalling nyi');
-@@ -399,7 +451,191 @@
+   case FFI_TYPE_POINTER:
+     DEREF_PTR(rvalue, 0) = result;
+@@ -468,7 +520,191 @@
    }
  });
  
@@ -329,46 +331,46 @@ diff --git a/src/wasm32/ffi.c b/src/wasm32/ffi.c
    ffi_call_js(cif, fn, rvalue, avalue);
  }
  
-@@ -414,7 +650,7 @@
- #define CLOSURE__user_data(addr) DEREF_U32(addr, 3)
- 
+@@ -503,7 +739,7 @@
  EM_JS_MACROS(void *, ffi_closure_alloc_js, (size_t size, void **code), {
+   size = DEC_PTR(size);
+   code = DEC_PTR(code);
 -  var closure = _malloc(size);
 +  var closure = _ffi_wasm_malloc(size);
    var index = getEmptyTableSlot();
-   DEREF_U32(code, 0) = index;
-   CLOSURE__wrapper(closure) = index;
-@@ -429,7 +665,7 @@
- EM_JS_MACROS(void, ffi_closure_free_js, (void *closure), {
-   var index = CLOSURE__wrapper(closure);
+   DEREF_PTR(code, 0) = ENC_PTR(index);
+   CLOSURE__wrapper(closure) = ENC_PTR(index);
+@@ -519,7 +755,7 @@
+   closure = DEC_PTR(closure);
+   var index = DEC_PTR(CLOSURE__wrapper(closure));
    freeTableIndexes.push(index);
 -  _free(closure);
 +  _ffi_wasm_free(closure);
  })
  
  void __attribute__ ((visibility ("default")))
-@@ -605,20 +841,20 @@
+@@ -703,20 +939,20 @@
        case FFI_TYPE_DOUBLE:
          STACK_ALLOC(cur_ptr, 8, 8);
-         DEREF_U32(args_ptr, carg_idx) = cur_ptr;
+         DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(cur_ptr);
 -        DEREF_F64(cur_ptr, 0) = cur_arg;
 +        SET_F64(cur_ptr, 0, cur_arg);
          break;
        case FFI_TYPE_UINT64:
        case FFI_TYPE_SINT64:
          STACK_ALLOC(cur_ptr, 8, 8);
-         DEREF_U32(args_ptr, carg_idx) = cur_ptr;
+         DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(cur_ptr);
 -        DEREF_U64(cur_ptr, 0) = cur_arg;
 +        SET_U64(cur_ptr, 0, cur_arg);
          break;
        case FFI_TYPE_LONGDOUBLE:
          STACK_ALLOC(cur_ptr, 16, 8);
-         DEREF_U32(args_ptr, carg_idx) = cur_ptr;
+         DEREF_PTR(args_ptr, carg_idx) = ENC_PTR(cur_ptr);
 -        DEREF_U64(cur_ptr, 0) = cur_arg;
 +        SET_U64(cur_ptr, 0, cur_arg);
          cur_arg = args[jsarg_idx++];
 -        DEREF_U64(cur_ptr, 1) = cur_arg;
 +        SET_U64(cur_ptr, 1, cur_arg);
          break;
-       }
-     }
+       case FFI_TYPE_POINTER:
+         STACK_ALLOC(cur_ptr, __SIZEOF_POINTER__, __SIZEOF_POINTER__);
