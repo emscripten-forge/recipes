@@ -1,0 +1,60 @@
+context:
+  name: tree-sitter-bash
+  version: 0.25.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/t/tree_sitter_bash/tree_sitter_bash-${{ version }}.tar.gz
+  sha256: bfc0bdaa77bc1e86e3c6652e5a6e140c40c0a16b84185c2b63ad7cd809b88f14
+
+build:
+  number: 0
+  script: ${{ PYTHON }} -m pip install . -vv
+
+  files:
+    exclude:
+    - '**/*.pyi'
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - ${{ compiler("c") }}
+  - cross-python_${{ target_platform }}
+  - python
+  - pip
+  host:
+  - python-dev
+  - tree-sitter
+  run:
+  - python
+  - tree-sitter
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_tree_sitter_bash.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/tree-sitter/tree-sitter-bash
+  license: MIT
+  license_file: LICENSE
+  summary: Bash grammar for tree-sitter
