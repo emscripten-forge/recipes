@@ -18,7 +18,7 @@ source:
     - python-no-strip.patch
 
 build:
-  number: 1
+  number: 0
 
 outputs:
   - package:
@@ -33,7 +33,6 @@ outputs:
         - ninja
       host:
         - vtk-static
-        - nlohmann_json
       run:
         - ${{ pin_compatible("vtk-static", lower_bound='x.x', upper_bound='x.x') }}
     tests:
@@ -58,12 +57,16 @@ outputs:
           recipe:
             - build_tests.sh
             - test_api.cpp
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
   - package:
       name: f3d-python
       version: ${{ version }}
     build:
-      script: build.sh
+      script: build_python.sh
       files:
         include:
           - lib/python*/site-packages/f3d/**
@@ -85,7 +88,6 @@ outputs:
         - python-dev
         - pybind11 >=3
         - vtk-static
-        - nlohmann_json
       run:
         - python
     tests:
@@ -102,6 +104,10 @@ outputs:
         files:
           recipe:
             - test_f3d_python.py
+      - script: generic-testing
+        requirements:
+          build:
+            - generic-testing
 
 about:
   homepage: https://f3d.app

@@ -1,7 +1,7 @@
 context:
   name: vtk
   version: 9.7.2
-  major_minor: ${{ version[0:3] }}
+  major_minor: ${{ (version | split('.'))[0] }}.${{ (version | split('.'))[1] }}
 
 source:
   url: https://github.com/Kitware/VTK/archive/refs/tags/v${{ version }}.tar.gz
@@ -12,7 +12,7 @@ source:
   - trim-array-instantiations.patch
 
 build:
-  number: 2
+  number: 0
 
 outputs:
 - package:
@@ -32,6 +32,10 @@ outputs:
     - rapidjson
     - libboost-headers
     - libboost-static
+    run:
+    - ${{ pin_compatible('libbzip2-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libboost-static', lower_bound='x.x', upper_bound='x.x') }}
   tests:
   - package_contents:
       files:
@@ -60,7 +64,7 @@ outputs:
       - lib/libvtkRenderingGridAxes-${{ major_minor }}.a
       - lib/cmake/vtk-${{ major_minor }}/vtk-config.cmake
   - script:
-    - build_tests.sh
+    - bash build_tests.sh ${{ major_minor }}
     requirements:
       build:
       - ${{ compiler("c") }}
@@ -72,12 +76,16 @@ outputs:
       recipe:
       - build_tests.sh
       - tests/
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 - package:
     name: vtk-python
     version: ${{ version }}
   build:
-    script: build.sh
+    script: build_python.sh
     files:
       include:
       - lib/libvtk*.so*
@@ -92,8 +100,8 @@ outputs:
     build:
     - ${{ compiler("c") }}
     - ${{ compiler("cxx") }}
-    - c-compiler >=1
-    - cxx-compiler >=1
+    - clang
+    - clangxx
     - cross-python_${{ target_platform }}
     - python
     - cmake
@@ -125,6 +133,10 @@ outputs:
     files:
       recipe:
       - test_vtk_python.py
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 about:
   license: BSD-3-Clause

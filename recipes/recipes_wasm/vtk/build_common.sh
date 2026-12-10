@@ -1,0 +1,63 @@
+#!/bin/bash
+set -euo pipefail
+
+
+mkdir build
+cd build
+
+
+# sdl2
+if true; then
+    $EMSCRIPTEN_FORGE_EMSDK_DIR/upstream/emscripten/embuilder build sdl2 --pic
+fi
+
+# Configure step
+emcmake cmake  ${CMAKE_ARGS} .. \
+    -GNinja \
+    -DBUILD_SHARED_LIBS:BOOL=OFF \
+    -DCMAKE_BUILD_TYPE:STRING=Release \
+    -DVTK_ENABLE_LOGGING:BOOL=OFF \
+    -DVTK_ENABLE_WRAPPING:BOOL=OFF \
+    -DVTK_ENABLE_WEBGPU:BOOL=OFF \
+    -DVTK_WRAP_JAVASCRIPT=OFF \
+    -DVTK_ENABLE_REMOTE_MODULES=OFF \
+    -DVTK_WEBASSEMBLY_THREADS=OFF \
+    -DVTK_WEBASSEMBLY_64_BIT="$([[ "${target_platform}" == emscripten-wasm64 ]] && echo ON || echo OFF)" \
+    -DCMAKE_C_FLAGS="${CFLAGS:-} -sSUPPORT_LONGJMP=wasm" \
+    -DCMAKE_CXX_FLAGS="${CXXFLAGS:-} -sSUPPORT_LONGJMP=wasm" \
+    -DVTK_MODULE_ENABLE_VTK_FiltersCore=YES \
+    -DVTK_MODULE_ENABLE_VTK_FiltersGeneral=YES \
+    -DVTK_MODULE_ENABLE_VTK_FiltersGeometry=YES \
+    -DVTK_MODULE_ENABLE_VTK_FiltersSources=YES \
+    -DVTK_MODULE_ENABLE_VTK_FiltersModeling=YES \
+    -DVTK_MODULE_ENABLE_VTK_RenderingCore=YES \
+    -DVTK_MODULE_ENABLE_VTK_RenderingOpenGL2=YES \
+    -DVTK_MODULE_ENABLE_VTK_RenderingUI=YES \
+    -DVTK_MODULE_ENABLE_VTK_RenderingFreeType=YES \
+    -DVTK_MODULE_ENABLE_VTK_RenderingAnnotation=YES \
+    -DVTK_MODULE_ENABLE_VTK_InteractionStyle=YES \
+    -DVTK_MODULE_ENABLE_VTK_InteractionWidgets=YES \
+    -DVTK_MODULE_ENABLE_VTK_IOLegacy=YES \
+    -DVTK_MODULE_ENABLE_VTK_IOXML=YES \
+    -DVTK_MODULE_ENABLE_VTK_IOGeometry=YES \
+    -DVTK_MODULE_ENABLE_VTK_IOImport=YES \
+    -DVTK_MODULE_ENABLE_VTK_IOPLY=YES \
+    -DVTK_MODULE_ENABLE_VTK_IOCityGML=YES \
+    -DVTK_MODULE_ENABLE_VTK_RenderingVolumeOpenGL2=YES \
+    -DVTK_MODULE_ENABLE_VTK_RenderingGridAxes=YES \
+    -DVTK_GROUP_ENABLE_MPI:STRING=DONT_WANT \
+    -DVTK_GROUP_ENABLE_Qt:STRING=DONT_WANT \
+    -DVTK_GROUP_ENABLE_StandAlone:STRING=DONT_WANT \
+    -DVTK_GROUP_ENABLE_Web:STRING=DONT_WANT \
+    -DVTK_MODULE_ENABLE_VTK_hdf5:STRING=NO \
+    -DVTK_MODULE_ENABLE_VTK_RenderingContextOpenGL2:STRING=DONT_WANT \
+    -DVTK_MODULE_ENABLE_VTK_RenderingLICOpenGL2:STRING=DONT_WANT \
+    -DVTK_MODULE_ENABLE_VTK_RenderingCellGrid:STRING=NO \
+    -DVTK_MODULE_ENABLE_VTK_sqlite:STRING=NO \
+    -DVTK_MODULE_ENABLE_VTK_RenderingWebGPU=NO \
+    -DVTK_MODULE_ENABLE_VTK_IOEnSight=NO \
+    "$@" \
+    -DCMAKE_INSTALL_PREFIX=$PREFIX  
+
+# Build step
+ninja install
