@@ -1,10 +1,10 @@
 context:
-  version: 0.11.1
+  version: 0.12.0
   name: pyb2d3
 
 source:
 - url: https://github.com/DerThorsten/pyb2d3/archive/refs/tags/v${{version}}.tar.gz
-  sha256: 50b56338b1ade7659d36283a68f57f128916c31ebd4dc6478d1c4a2753273a7f
+  sha256: 98b7726a4f8c353b870ef1404af60e8f1dbe1e15a20101e5bfa41f90a1f76ce9
 
 build:
   number: 0
@@ -49,55 +49,6 @@ outputs:
       run:
       - pytester-run
 
-- package:
-    name: pyb2d3-sandbox
-    version: ${{ version }}
-  build:
-    noarch: python
-    script:
-    - ${PYTHON} -m pip install companion_packages/pyb2d3_sandbox -vv --prefix ${PREFIX}
-  requirements:
-    build:
-    - ${{ compiler("cxx") }}
-    - cross-python_emscripten-wasm32
-    - python
-    - pip
-    host:
-    - python
-    run:
-    - pyb2d3 >=${{ version }}
-  tests:
-  - package_contents:
-      files:
-      - site-packages/pyb2d3_sandbox/frontend_base.py
-
-
-
-- package:
-    name: pyb2d3-sandbox-ipycanvas
-    version: ${{ version }}
-  build:
-    noarch: python
-    script:
-    - ${PYTHON} -m pip install companion_packages/pyb2d3_sandbox_ipycanvas -vv --prefix ${PREFIX}
-  requirements:
-    build:
-    - ${{ compiler("cxx") }}
-    - cross-python_emscripten-wasm32
-    - python
-    - pip
-    host:
-    - python
-    run:
-    - ipycanvas >=0.14.2
-    - pyb2d3 >=${{ version }}
-    - pyb2d3-sandbox >=${{ version }}
-    - ipyevents
-  tests:
-  - package_contents:
-      files:
-      - site-packages/pyb2d3_sandbox_ipycanvas/ipycanvas_frontend.py
-
 about:
   license: MIT
   license_file: LICENSE
@@ -105,5 +56,6 @@ about:
   homepage: https://github.com/DerThorsten/pyb2d3
 
 extra:
+  skip-auto-updates: true
   recipe-maintainers:
   - DerThorsten

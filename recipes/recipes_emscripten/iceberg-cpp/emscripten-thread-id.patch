@@ -1,0 +1,20 @@
+--- a/src/iceberg/util/thread_util.cc
++++ b/src/iceberg/util/thread_util.cc
+@@ -21,7 +21,7 @@
+ 
+ #if defined(_WIN32)
+ #  include <windows.h>
+-#elif defined(__APPLE__)
++#elif defined(__APPLE__) || defined(__EMSCRIPTEN__)
+ #  include <pthread.h>
+ #else
+ #  include <unistd.h>
+@@ -39,6 +39,8 @@
+     uint64_t id = 0;
+     pthread_threadid_np(nullptr, &id);
+     return id;
++#elif defined(__EMSCRIPTEN__)
++    return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pthread_self()));
+ #else
+     return static_cast<uint64_t>(::syscall(SYS_gettid));
+ #endif
