@@ -10,6 +10,7 @@ cp -v "$BUILD_PREFIX"/share/lfortran/lib/*.mod "$PREFIX/lib/"
 mkdir -p build
 
 emcmake cmake -S . -B build \
+    -DCMAKE_PROJECT_INCLUDE="$RECIPE_DIR/shared_libs.cmake" \
     -DCMAKE_BUILD_TYPE=Release \
     -DLFORTRAN_BUILD_ALL=no \
     -DWITH_LLVM=yes \
