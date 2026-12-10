@@ -12,13 +12,14 @@ source:
   patches:
   # Browsers/WASM sandboxes cannot observe headers on 3xx redirect responses
   # (opaque-redirect filtering), so X-Repo-Commit is missing for LFS/xet files
-  # served via a 302 to the CDN. Do not hard-require it; fall back to the etag
-  # for cache naming (weakens reproducibility guarantees).
+  # served via a 302 to the CDN. Instead, ask the Hub for the Xet file info
+  # (200 response with all metadata headers) instead of following the redirect.
   # See https://github.com/huggingface/huggingface_hub/issues/5563
-  - patches/0001-no-hard-require-x-repo-commit-header.patch
+  # and https://github.com/huggingface/huggingface_hub/pull/5568
+  - patches/0001-ask-hub-for-xet-file-info.patch
 
 build:
-  number: 1
+  number: 2
   noarch: python
   # pure-python noarch package: install with the native build python
   # (cross-python cannot be activated for target_platform=noarch)
