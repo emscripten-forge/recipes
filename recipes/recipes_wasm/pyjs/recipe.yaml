@@ -1,7 +1,7 @@
 context:
   version: 7.0.0
   name: pyjs
-  build_number: 1
+  build_number: 2
 
 source:
   url: https://github.com/emscripten-forge/pyjs/archive/refs/tags/${{ version }}.tar.gz
@@ -39,9 +39,10 @@ outputs:
     - liblzma-static
 
 
-# the runtime (pyjs_runtime_browser.{js,wasm}) of THIS architecture, alone:
-# a page needs only this, the JavaScript (pyjs-npm) and its packages, not the
-# static library
+# the runtime (pyjs_runtime_browser.{js,mjs,wasm}) of THIS architecture,
+# alone: a page needs only this, the JavaScript (pyjs-npm) and its packages,
+# not the static library. .mjs: the ES module the JavaScript of pyjs-npm
+# imports (as in the npm package), .js: the classic script
 - package:
     name: pyjs-runtime
     version: ${{ version }}
@@ -64,6 +65,7 @@ outputs:
         strict: false
         files:
           - lib_js/pyjs/pyjs_runtime_browser.js
+          - lib_js/pyjs/pyjs_runtime_browser.mjs
           - lib_js/pyjs/pyjs_runtime_browser.wasm
     - script: generic-testing
       requirements:
