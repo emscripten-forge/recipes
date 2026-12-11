@@ -10,11 +10,6 @@ set -euxo pipefail
 
 PY_SITE_REL="lib/python${PY_VER}/site-packages"
 
-# whereami.c does not know about Emscripten; the /proc/self/exe code path
-# compiles and fails gracefully at runtime (Cadabra only uses it to locate
-# optional data files).
-export CFLAGS="${CFLAGS:-} -DWAI_USE_PROC_SELF_EXE"
-export CXXFLAGS="${CXXFLAGS:-} ${CFLAGS}"
 
 # cmake/version.cmake asks git for the commit that is reported as the build
 # id; keep it from picking up a surrounding (recipe) repository.
@@ -36,9 +31,10 @@ command cmake ${CMAKE_ARGS} .. \
     -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
     -DCMAKE_PREFIX_PATH="${PREFIX}" \
     -DCMAKE_FIND_ROOT_PATH="${PREFIX}" \
-    -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
-    -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
-    -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
+    -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
+    -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
+    -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
+    -DCMAKE_DISABLE_FIND_PACKAGE_pybind11=ON \
     -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF \
     -DCADABRA_PYTHON_MODULE_ONLY=ON \
     -DEMBED_COMPILED_PACKAGES=ON \

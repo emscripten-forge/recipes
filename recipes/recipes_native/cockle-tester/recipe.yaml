@@ -1,0 +1,49 @@
+context:
+  name: cockle-tester
+  # Version of @jupyterlite/cockle used to run the tests, installed from npm in build.sh.
+  version: 1.10.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+build:
+  number: 0
+  noarch: generic
+
+requirements:
+  build:
+  - nodejs >=24
+  run:
+  - nodejs >=24
+  - playwright
+
+tests:
+- package_contents:
+    files:
+    - bin/cockle-tester
+    - share/cockle-tester/cockle_tester.mjs
+    - share/cockle-tester/cockle-config-base.json
+    - share/cockle-tester/dist/index.html
+    - share/cockle-tester/dist/bundle.js
+- script: |
+    # Basic self-test of cockle built-in commands.  Cockle needs the wasm package cockle_fs,
+    # which cannot be a requirement of a native package so create the env here.
+    micromamba create -y -p ./wasm_env --platform emscripten-wasm32 \
+      -c https://prefix.dev/emscripten-forge/6x cockle_fs
+    PREFIX=$PWD/wasm_env cockle-tester
+  files:
+    recipe:
+    - test_cockle_tester.mjs
+  requirements:
+    run:
+    - micromamba
+
+about:
+  summary: Package to test emscripten-forge command packages inside a cockle shell in a browser.
+  license: BSD-3-Clause
+  license_file: node_modules/@jupyterlite/cockle/LICENSE
+
+extra:
+  recipe-maintainers:
+  - ianthomas23

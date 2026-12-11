@@ -1,0 +1,82 @@
+context:
+  version: 0.10.0
+  name: praylib
+
+source:
+- url: https://github.com/DerThorsten/praylib/archive/refs/tags/${{ version }}.tar.gz
+  sha256: 5dc7a113d5c5e2814dc869d47242bb952576474cd3195a0bd7e1f56042b043a6
+
+build:
+  number: 0
+
+outputs:
+- package:
+    name: praylib
+    version: ${{ version }}
+
+  build:
+    script: build.sh
+    files:
+      exclude:
+      - '**/__pycache__/**'
+      - '**/*.pyc'
+      # the command of praylib.deploy (builds a page, on the developer's machine):
+      # the browser package does not ship it
+      - bin/praylib-deploy
+    python:
+      skip_pyc_compilation:
+      - '**/*.py'
+
+  requirements:
+    build:
+    - ${{ compiler("c") }}
+    - ${{ compiler("cxx") }}
+    - cross-python_${{ target_platform }}
+    - cmake >=4.0
+    - ninja
+    - numpy
+    - nanobind
+    - scikit-build-core
+    - python
+    - pip
+    host:
+    - python-dev
+    - numpy
+    # OpenGL ES 3 (GLSL ES 3.00 shaders) and HDR images
+    - raylib-static >=6.2
+    # header only, compiled into praylib
+    - raygui >=5.0
+    run:
+    - numpy
+    - python
+    # the runtime praylib runs in: GLFW and WebGL2
+    - pyjs >=6.2
+
+  tests:
+  - script: pytester
+    files:
+      recipe:
+      - test_praylib.py
+    requirements:
+      build:
+      - pytester
+      run:
+      - pytester-run
+  # raudio bundles miniaudio, whose ma_thread/ma_mutex wrappers call the pthread
+  # API (single-threaded stubs in emscripten's libc). Nothing is compiled with
+  # -pthread, and the Web Audio backend doesn't need a worker thread.
+  - script: generic-testing --allow-pthread
+    requirements:
+      build:
+      - generic-testing
+
+about:
+  license: MIT
+  license_file: LICENSE
+  summary: pythonic bindings for raylib (with raygui, raymath, rlgl), natively and in the browser
+  homepage: https://github.com/DerThorsten/praylib
+  documentation: https://derthorsten.github.io/praylib/docs/
+
+extra:
+  recipe-maintainers:
+  - DerThorsten

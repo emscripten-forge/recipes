@@ -1,0 +1,59 @@
+context:
+  name: mathilda
+  version: '0.7019'
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/stblake/mathilda/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: a7b7a728b0907abb31dd8cdf75da1a3f760099867b3be461f5b5418de5af5675
+  patches:
+  - patches/001-fix-build-with-clang.patch
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - libtool
+  - m4
+  - make
+  - cmake
+  - pkg-config
+  host:
+  - arpack-static
+  - gmp-static
+  - mpfr-static
+  - libflint-static
+  - libpcre2-static
+  - openblas-dev
+  - openblas
+  run:
+  - ${{ pin_compatible("arpack-static", lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible("gmp-static", lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible("mpfr-static", lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible("libflint-static", lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible("libpcre2-static", lower_bound='x', upper_bound='x') }}
+
+tests:
+- package_contents:
+    files:
+    - include/mathilda_ffi.h
+    - lib/libmathilda.a
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: A small, highly efficient open source implementation of the Mathematica kernel (computer algebra system).
+  homepage: https://github.com/stblake/mathilda
+
+extra:
+  recipe-maintainers:
+  - mkoeppe
