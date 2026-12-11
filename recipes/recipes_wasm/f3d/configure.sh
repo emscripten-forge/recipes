@@ -43,6 +43,7 @@ emcmake cmake \
     -DF3D_MODULE_CLIP=OFF \
     -DF3D_PLUGIN_BUILD_HDF=OFF \
     -DCMAKE_PREFIX_PATH="${PREFIX}" \
+    -DCMAKE_FIND_ROOT_PATH="${PREFIX}" \
     -DVTK_DIR="${vtk_dirs[0]}" \
     -DCMAKE_C_FLAGS="${CFLAGS:-} -fwasm-exceptions -sSUPPORT_LONGJMP=wasm" \
     -DCMAKE_CXX_FLAGS="${CXXFLAGS:-} -fwasm-exceptions -sSUPPORT_LONGJMP=wasm" \
