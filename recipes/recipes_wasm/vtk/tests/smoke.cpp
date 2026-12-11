@@ -1,11 +1,17 @@
 #include <vtkConeSource.h>
 #include <vtkNew.h>
 #include <vtkPolyData.h>
+#include <vtkSMPTools.h>
 #include <vtkXMLPolyDataReader.h>
 #include <vtkXMLPolyDataWriter.h>
+#include <cstring>
 
 int main()
 {
+  if (std::strcmp(vtkSMPTools::GetBackend(), "Sequential") != 0 ||
+      vtkSMPTools::SetBackend("STDThread"))
+    return 1;
+
   vtkNew<vtkConeSource> cone;
   cone->SetResolution(12);
   cone->Update();

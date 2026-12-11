@@ -22,6 +22,9 @@ emcmake cmake  ${CMAKE_ARGS} .. \
     -DVTK_WRAP_JAVASCRIPT=OFF \
     -DVTK_ENABLE_REMOTE_MODULES=OFF \
     -DVTK_WEBASSEMBLY_THREADS=OFF \
+    -DVTK_SMP_IMPLEMENTATION_TYPE=Sequential \
+    -DVTK_SMP_ENABLE_STDTHREAD=OFF \
+    -DVTK_MODULE_USE_EXTERNAL_VTK_lzma=ON \
     -DVTK_WEBASSEMBLY_64_BIT="$([[ "${target_platform}" == emscripten-wasm64 ]] && echo ON || echo OFF)" \
     -DCMAKE_C_FLAGS="${CFLAGS:-} -sSUPPORT_LONGJMP=wasm" \
     -DCMAKE_CXX_FLAGS="${CXXFLAGS:-} -sSUPPORT_LONGJMP=wasm" \
