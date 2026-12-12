@@ -1,0 +1,70 @@
+context:
+  name: phispy
+  version: 5.0.10
+  bcbio_gff_version: 0.7.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+- url: https://files.pythonhosted.org/packages/source/p/phispy/phispy-${{ version }}.tar.gz
+  sha256: 8329fa472b84e150b3ef59b9388830f238dc69b290af2a1ea95567dde29ec6f8
+- url: https://pypi.io/packages/source/b/bcbio-gff/bcbio-gff-${{ bcbio_gff_version }}.tar.gz
+  sha256: d1dc3294147b95baced6033f6386a0fed45c43767ef02d1223df5ef497e9cca6
+  target_directory: bcbio-gff
+  patches:
+  - patches/0001-remove-distribute-bootstrap.patch
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - python
+  - cross-python_${{ target_platform }}
+  - numpy
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - pip
+  host:
+  - python-dev
+  - pip
+  - setuptools >=77.0
+  - wheel
+  - numpy
+  run:
+  - python
+  - biopython
+  - six
+  - numpy
+  - scikit-learn
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_phispy.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+about:
+  homepage: https://github.com/linsalrob/PhiSpy
+  repository: https://github.com/linsalrob/PhiSpy
+  license: MIT AND BSD-3-Clause
+  license_file:
+  - LICENSE
+  - bcbio-gff/LICENSE
+  summary: Prophage finder using multiple metrics
+
+extra:
+  recipe-maintainers:
+  - MRYingLee
