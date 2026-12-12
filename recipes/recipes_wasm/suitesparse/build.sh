@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-OPENBLAS_LIB="${PREFIX}/lib/libopenblas.a"
-
 export LDFLAGS="${LDFLAGS:-} -s INITIAL_HEAP=512mb -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=4GB"
 
 emcmake cmake . \
@@ -19,13 +17,13 @@ emcmake cmake . \
     -DSUITESPARSE_USE_OPENMP=OFF \
     -DSUITESPARSE_USE_PYTHON=OFF \
     -DSUITESPARSE_DEMOS=OFF \
-    -DGRAPHBLAS_USE_JIT=OFF \
+    -DBUILD_TESTING=OFF \
     -DBLAS_FOUND=TRUE \
     -DLAPACK_FOUND=TRUE \
-    -DBLAS_LIBRARIES="$OPENBLAS_LIB" \
-    -DLAPACK_LIBRARIES="$OPENBLAS_LIB" \
-    -DBLA_VENDOR=OpenBLAS \
-    -DSUITESPARSE_ENABLE_PROJECTS="all"
+    -DBLAS_LIBRARIES="${PREFIX}/lib/libblas.a" \
+    -DLAPACK_LIBRARIES="${PREFIX}/lib/liblapack.a" \
+    -DBLA_VENDOR=Generic \
+    -DSUITESPARSE_ENABLE_PROJECTS="suitesparse_config;mongoose;amd;btf;camd;ccolamd;colamd;cholmod;cxsparse;ldl;klu;umfpack;paru;rbio;spqr;spex"
 
 emmake make -j"${CPU_COUNT:-8}"
 emmake make install
