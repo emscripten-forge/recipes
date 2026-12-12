@@ -1,0 +1,163 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -27,6 +27,7 @@
+ # executable using pyjs: as MAIN_MODULE it carries the JS implementation for
+ # side modules
+ option(PYJS_WEBGPU "Enable WebGPU support (emdawnwebgpu port)" ON)
++set(PYJS_EMDAWNWEBGPU_PORT "emdawnwebgpu" CACHE STRING "Emscripten WebGPU port")
+ 
+ # OpenGL ES 3 / WebGL2 in the runtime (emscripten's GL JS library is always
+ # included in a MAIN_MODULE=1 runtime, but only at WebGL1 level without these
+@@ -117,7 +118,14 @@
+ # the exported pyjsTargets.cmake e.g. xeus-python); the static lib itself does
+ # not use webgpu.h
+ if(PYJS_WEBGPU)
+-    target_link_options(pyjs INTERFACE "SHELL: --use-port=emdawnwebgpu")
++    if(PYJS_EMDAWNWEBGPU_PORT STREQUAL "emdawnwebgpu")
++        target_link_options(pyjs INTERFACE "SHELL: --use-port=emdawnwebgpu")
++    else()
++        target_link_options(pyjs INTERFACE
++            "$<BUILD_INTERFACE:SHELL: --use-port=${PYJS_EMDAWNWEBGPU_PORT}>"
++            "$<INSTALL_INTERFACE:SHELL: --use-port=\${_IMPORT_PREFIX}/share/pyjs/emdawnwebgpu/emdawnwebgpu.port.py>"
++        )
++    endif()
+ endif()
+ 
+ ##########################################################
+--- a/src/js/emscripten.d.ts
++++ b/src/js/emscripten.d.ts
+@@ -4,10 +4,12 @@
+ // views of the wasm memory (replaced when the memory grows: never keep a copy)
+ declare let HEAPU8: Uint8Array;
+ declare let HEAP32: Int32Array;
++declare let HEAPU32: Uint32Array;
+ declare let HEAPF64: Float64Array;
+ 
+ // the emscripten Module object
+ declare const Module: any;
++declare const WebGPU: { Internals: { futures: Record<number, Promise<number>> } };
+ 
+ // the exports of the wasm module (after instantiation)
+ declare const wasmExports: any;
+--- a/src/js/index.ts
++++ b/src/js/index.ts
+@@ -41,6 +41,8 @@
+   getindex,
+   jspiAwait,
+   jspiResume,
++  webgpuAwait,
++  webgpuResume,
+   name,
+   op,
+   setattr,
+@@ -48,7 +50,7 @@
+   toPy,
+   typedArray,
+ } from "./jsops";
+-import { syncEnter, syncLeave } from "./jspi";
++import { jspiEnabled, syncEnter, syncLeave } from "./jspi";
+ import { initPyProxy, taskDone } from "./pyproxy";
+ import { bindPython, installModuleApi } from "./runtime";
+ 
+@@ -81,6 +83,9 @@
+   toJs,
+   jspiAwait,
+   jspiResume,
++  webgpuAwait,
++  webgpuResume,
++  jspiEnabled,
+   taskDone,
+   syncEnter,
+   syncLeave,
+--- a/src/js/jsops.ts
++++ b/src/js/jsops.ts
+@@ -738,6 +738,50 @@
+   }
+ }
+ 
++/** Suspend a WebGPU wait with the same Python/C stack handling as run_sync. */
++export function webgpuAwait(futurePtr: number, count: number, timeoutPtr: number): number | Promise<number> {
++  if (!canRunSync()) return 0;
++  const promises = [];
++  let timer: number | undefined;
++  if (timeoutPtr) {
++    const { promise, resolve } = Promise.withResolvers<number>();
++    timer = setTimeout(resolve, HEAP32[timeoutPtr >>> 2], 0);
++    promises.push(promise);
++  }
++  for (let i = 0; i < count; ++i) {
++    const ptr = futurePtr + i * 8;
++    const id = HEAPU32[ptr >>> 2] + HEAPU32[(ptr + 4) >>> 2] * 4294967296;
++    promises.push(id in WebGPU.Internals.futures ? WebGPU.Internals.futures[id] : Promise.resolve(id));
++  }
++  const taskState = wasmExports.pyjs_capture_task_state();
++  if (!taskState) {
++    clearTimeout(timer);
++    return 0;
++  }
++  const task: SuspendedTask = { taskState, stackState: new StackState(), ok: false, value: undefined };
++  const token = nextToken++;
++  suspendedTasks.set(token, task);
++  jspi.depth -= 1;
++  jspi.canSuspend = false;
++  return Promise.race(promises).then(
++    (id) => { clearTimeout(timer); task.ok = true; task.value = id; return token; },
++    (error) => { clearTimeout(timer); task.value = error; return token; },
++  );
++}
++
++export function webgpuResume(token: number): number {
++  const task = suspendedTasks.get(token)!;
++  suspendedTasks.delete(token);
++  task.stackState.restore();
++  wasmExports.pyjs_restore_task_state(task.taskState);
++  jspi.depth += 1;
++  jspi.canSuspend = true;
++  if (!task.ok) return 0;
++  const id = task.value ?? 0;
++  delete WebGPU.Internals.futures[id];
++  return id;
++}
++
+ /** for tests: the number of tasks suspended in run_sync */
+ export function suspendedTaskCount(): number {
+   return suspendedTasks.size;
+--- a/src/js_proxy.cpp
++++ b/src/js_proxy.cpp
+@@ -171,6 +171,36 @@
+     return pyjsCore.jspiResume(token, out);
+ });
+ 
++EM_JS(int, pyjs_webgpu_supported, (), {
++    return pyjsCore.jspiEnabled();
++});
++
++EM_JS(int, pyjs_webgpu_await, (double futures, int count, double timeout), {
++    return 0;
++}
++if (typeof WebAssembly !== "undefined" && typeof WebAssembly.Suspending === "function") {
++    pyjs_webgpu_await = new WebAssembly.Suspending(function (futures, count, timeout) {
++        return pyjsCore.webgpuAwait(futures, count, timeout);
++    });
++}
++);
++
++EM_JS(double, pyjs_webgpu_resume, (int token), {
++    return pyjsCore.webgpuResume(token);
++});
++
++extern "C" double pyjs_webgpu_wait_any(const uint64_t* futures, size_t count, const int32_t* timeout)
++{
++    if (!Py_IsInitialized()) return 0;
++    PyGILState_STATE gil = PyGILState_Ensure();
++    int token = pyjs_webgpu_await(static_cast<double>(reinterpret_cast<uintptr_t>(futures)),
++                                 static_cast<int>(count),
++                                 static_cast<double>(reinterpret_cast<uintptr_t>(timeout)));
++    double result = token ? pyjs_webgpu_resume(token) : 0;
++    PyGILState_Release(gil);
++    return result;
++}
++
+ namespace pyjs
+ {
+     // An "anonymous namespace" (a namespace without a name) makes everything

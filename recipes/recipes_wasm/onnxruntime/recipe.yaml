@@ -1,70 +1,139 @@
 context:
   version: 1.32.0
-
-package:
-  name: onnxruntime-cpp-static
-  version: ${{ version }}
+  name: onnxruntime
 
 source:
 - url: https://github.com/microsoft/onnxruntime/archive/refs/tags/v${{ version }}.tar.gz
   sha256: 8bb6dde72d89509b8c014a440bf113505d86af99e8f143da3de1a3feb8132561
   patches:
   - patches/0001-no-lto.patch
+  - patches/0002-Do-not-propagate-ASYNCIFY-to-side-modules.patch
+  - patches/0003-Fix-EM_ASM-exported-to-side-modules.patch
+  - patches/0004-webgpu-side-module.patch
 
 build:
   number: 0
-  script:
-    file: build.sh
 
-requirements:
+outputs:
+- package:
+    name: onnxruntime-cpp-static
+    version: ${{ version }}
   build:
-  - ${{ compiler('c') }}
-  - ${{ compiler('cxx') }}
-  - cmake
-  - ninja
-  - python >=3.9
-
-tests:
-- package_contents:
-    lib:
-    - libonnxruntime_webassembly.a
-    include:
-    - onnxruntime/**
-  files:
-  - share/emdawnwebgpu/emdawnwebgpu.port.py
-- script:
-  - bash build_tests.sh
+    script:
+      file: build.sh
   requirements:
     build:
-    - ${{ compiler("cxx") }}
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
     - cmake
-    - make
-    - curl
-    - nodejs
-  files:
-    recipe:
-    - build_tests.sh
-    - tests/
-# Built with onnxruntime_ENABLE_WEBASSEMBLY_THREADS=OFF and nothing compiled with
-# -pthread: the vendored abseil only uses the mutex/condvar/TLS-key API
-# (single-threaded stubs in emscripten's libc), and ORT's Env::CreateThread
-# (pthread_create) is only reached when a session asks for more than one
-# intra/inter-op thread.
-- script: generic-testing --allow-pthread
+    - ninja
+    - python >=3.9
+  tests:
+  - package_contents:
+      lib:
+      - libonnxruntime_webassembly.a
+      include:
+      - onnxruntime/**
+    files:
+    - share/emdawnwebgpu/emdawnwebgpu.port.py
+  - script:
+    - bash build_tests.sh
+    requirements:
+      build:
+      - ${{ compiler("cxx") }}
+      - cmake
+      - make
+      - curl
+      - nodejs
+      - python
+      - playwright 1.62.*
+      - playwright-python 1.62.*
+    files:
+      recipe:
+      - build_tests.sh
+      - tests/
+  # Built with onnxruntime_ENABLE_WEBASSEMBLY_THREADS=OFF and nothing compiled with
+  # -pthread: the vendored abseil only uses the mutex/condvar/TLS-key API
+  # (single-threaded stubs in emscripten's libc), and ORT's Env::CreateThread
+  # (pthread_create) is only reached when a session asks for more than one
+  # intra/inter-op thread.
+  - script: generic-testing --allow-pthread
+    requirements:
+      build:
+      - generic-testing
+  about:
+    summary: ONNX Runtime WebAssembly static library for emscripten
+    description: |
+      ONNX Runtime is a cross-platform inference and training machine-learning
+      accelerator. This package provides the WebAssembly static library
+      (libonnxruntime_webassembly.a) built with SIMD support (no threads),
+      suitable for linking into Emscripten-compiled C/C++ applications.
+
+- package:
+    name: onnxruntime
+    version: ${{ version }}
+  build:
+    script: build_python.sh
+    files:
+      exclude:
+      - '**/*.pyc'
+      - '**/__pycache__/**'
+      - '**/test_*.py'
+    python:
+      skip_pyc_compilation:
+      - '**/*.py'
   requirements:
     build:
-    - generic-testing
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+    - cross-python_${{ target_platform }}
+    - python
+    - pybind11
+    - numpy
+    host:
+    - python-dev
+    - pybind11
+    - numpy
+    run:
+    - python
+    - numpy
+    # If using pyjs' runtime, WebGPU requires the JSPI-aware bridge.
+    run_constraints:
+    - pyjs-runtime ==7.0.0 *_3
+  tests:
+  - package_contents:
+      site_packages:
+      - onnxruntime/__init__.py
+      - onnxruntime/capi/_pybind_state.py
+      - onnxruntime/capi/onnxruntime_pybind11_state.cpython-*.so
+      - onnxruntime/capi/build_and_package_info.py
+  - script: pytester
+    files:
+      recipe:
+      - test_onnxruntime.py
+    requirements:
+      build:
+      - pytester
+      run:
+      - pytester-run
+      - numpy
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+  about:
+    summary: ONNX Runtime Python bindings
+    description: |
+      ONNX Runtime Python bindings with CPU and WebGPU execution providers
+      for the Emscripten Python runtime. WebGPU requires JSPI and an
+      asynchronous Python entry point.
 
 about:
   homepage: https://onnxruntime.ai/
   license: MIT
   license_file: LICENSE
-  summary: ONNX Runtime WebAssembly static library for emscripten
-  description: |
-    ONNX Runtime is a cross-platform inference and training machine-learning
-    accelerator. This package provides the WebAssembly static library
-    (libonnxruntime_webassembly.a) built with SIMD support (no threads),
-    suitable for linking into Emscripten-compiled C/C++ applications.
   documentation: https://onnxruntime.ai/docs/build/web.html
   repository: https://github.com/microsoft/onnxruntime
 

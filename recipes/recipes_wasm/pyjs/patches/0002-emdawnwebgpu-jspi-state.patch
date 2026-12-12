@@ -1,0 +1,74 @@
+--- a/webgpu/src/library_webgpu.js
++++ b/webgpu/src/library_webgpu.js
+@@ -134,10 +134,8 @@
+       // properly at the time of writing.
+       futures: [],
+       futureInsert: (futureId, promise) => {
+-#if ASYNCIFY
+         WebGPU.Internals.futures[futureId] =
+           new Promise((resolve) => promise.finally(() => resolve(futureId)));
+-#endif
+       },
+     },
+ 
+--- a/webgpu/src/webgpu.cpp
++++ b/webgpu/src/webgpu.cpp
+@@ -61,9 +61,10 @@
+ // and deref it in JS on the other side. The timeout, however, is converted to
+ // a int32_t because it will be used with JS setTimeout which actually takes a
+ // int32_t.
+-double emwgpuWaitAny(FutureID const* futurePtr,
+-                     size_t futureCount,
+-                     int32_t const* timeoutMSPtr);
++double pyjs_webgpu_wait_any(FutureID const* futurePtr,
++                           size_t futureCount,
++                           int32_t const* timeoutMSPtr);
++int pyjs_webgpu_supported();
+ WGPUTextureFormat emwgpuGetPreferredFormat();
+ 
+ // Device functions, i.e. creation functions to create JS backing objects given
+@@ -559,7 +560,7 @@
+     // To handle timeouts, use Asyncify and proxy back into JS.
+     if (timeoutNS > 0) {
+       // Should have already been validated in WGPUInstanceImpl::WaitAny.
+-      assert(emscripten_has_asyncify());
++      assert(pyjs_webgpu_supported());
+ 
+       std::vector<FutureID> futures;
+       std::unordered_map<FutureID, WGPUFutureWaitInfo*> futureIdToInfo;
+@@ -580,7 +581,7 @@
+       bool hasTimeout = timeoutMS64 <= INT32_MAX;
+       int32_t timeoutMS = static_cast<int32_t>(timeoutMS64);
+ 
+-      FutureID completedId = static_cast<FutureID>(emwgpuWaitAny(
++      FutureID completedId = static_cast<FutureID>(pyjs_webgpu_wait_any(
+           futures.data(), count, hasTimeout ? &timeoutMS : nullptr));
+       if (completedId == kNullFutureId) {
+         return WGPUWaitStatus_TimedOut;
+@@ -1641,7 +1642,7 @@
+     for (auto feature : features) {
+       switch (feature) {
+         case WGPUInstanceFeatureName_TimedWaitAny:
+-          if (!emscripten_has_asyncify()) {
++          if (!pyjs_webgpu_supported()) {
+             DEBUG_PRINTF(
+                 "timedWaitAnyEnable requested, but requires Asyncify or JSPI "
+                 "which is not available.\n");
+@@ -1716,7 +1717,7 @@
+     // because wgpuCreateInstance should disallow timedWaitAnyEnable.
+     // TODO(crbug.com/377760848): Use the preprocessor to remove all this code
+     // (and emwgpuWaitAny) when building without Asyncify.
+-    assert(emscripten_has_asyncify());
++    assert(pyjs_webgpu_supported());
+ 
+     if (count > mTimedWaitAnyMaxCount) {
+       DEBUG_PRINTF(
+@@ -1842,7 +1843,7 @@
+   static std::optional<std::vector<WGPUInstanceFeatureName>> sSupportedFeatures;
+   if (!sSupportedFeatures) {
+     sSupportedFeatures = std::vector<WGPUInstanceFeatureName>();
+-    if (emscripten_has_asyncify()) {
++    if (pyjs_webgpu_supported()) {
+       sSupportedFeatures->push_back(WGPUInstanceFeatureName_TimedWaitAny);
+     }
+   }

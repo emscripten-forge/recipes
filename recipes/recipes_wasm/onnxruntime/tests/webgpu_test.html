@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="test_webgpu.js"></script>
+<script>
+addEventListener('error', event => {
+  console.error(event.message);
+  globalThis.webgpuTestResult = false;
+});
+addEventListener('unhandledrejection', event => {
+  console.error(String(event.reason));
+  globalThis.webgpuTestResult = false;
+});
+createModule({
+  print: line => console.log(line),
+  printErr: line => console.error(line),
+  onAbort: error => {
+    console.error(String(error));
+    globalThis.webgpuTestResult = false;
+  },
+  onExit: code => {
+    if (code !== 0) globalThis.webgpuTestResult = false;
+  },
+}).catch(error => {
+  console.error(String(error));
+  globalThis.webgpuTestResult = false;
+});
+</script>
