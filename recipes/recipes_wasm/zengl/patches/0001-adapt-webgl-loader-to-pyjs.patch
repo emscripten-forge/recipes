@@ -1,0 +1,32 @@
+diff --git a/_zengl.py b/_zengl.py
+--- a/_zengl.py
++++ b/_zengl.py
+@@ -371,6 +371,11 @@
+     try:
+-        import pyodide_js
+-        module = pyodide_js._module
+-
+-    except ImportError:
+-        module = js.window
++        import pyjs
++        pyjs_runtime = pyjs
++        module = pyjs._module
++    except ImportError:
++        pyjs_runtime = None
++        try:
++            import pyodide_js
++            module = pyodide_js._module
++        except ImportError:
++            module = js.window
+@@ -380,1 +385,3 @@
+-    if canvas is None:
++    if canvas is None or (
++        pyjs_runtime is not None and pyjs_runtime._module._is_null(canvas)
++    ):
+@@ -387,3 +394,6 @@
+         js.document.body.appendChild(canvas)
+ 
++    if pyjs_runtime is not None:
++        pyjs_runtime.set_canvas(canvas)
++
+     options = js.Object()
