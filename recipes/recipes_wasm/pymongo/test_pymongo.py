@@ -1,11 +1,12 @@
 import datetime
+from importlib.metadata import version
 
 
 def test_import_pymongo():
     import pymongo
 
     assert isinstance(pymongo.version, str)
-    assert pymongo.version.startswith("4.20.")
+    assert pymongo.version == version("pymongo")
 
 
 def test_c_extensions_loaded():
