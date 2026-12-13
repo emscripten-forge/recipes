@@ -7,6 +7,7 @@ emcmake cmake \
   -S "$PWD" \
   -B build \
   -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PROJECT_INCLUDE="$RECIPE_DIR/xeus-targets.cmake" \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DCMAKE_PREFIX_PATH="$PREFIX" \
   -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ON \
