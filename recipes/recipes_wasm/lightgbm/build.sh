@@ -19,4 +19,5 @@ export CMAKE_GENERATOR="Unix Makefiles"
 # Quoted so the flags stay a single CMake argument after CMAKE_ARGS is split
 export CMAKE_ARGS="${CMAKE_ARGS} -DEMSCRIPTEN=1 -DUSE_OPENMP=OFF -DCMAKE_TOOLCHAIN_FILE=${toolchain_path} -DCMAKE_SHARED_LINKER_FLAGS='${EM_FORGE_SIDE_MODULE_LDFLAGS}'"
 
-$PYTHON -m pip install . ${PIP_ARGS} -vv
+# Stripping the installed .so files drops the dylink section needed to load them
+$PYTHON -m pip install . ${PIP_ARGS} -Cinstall.strip=false -vv
