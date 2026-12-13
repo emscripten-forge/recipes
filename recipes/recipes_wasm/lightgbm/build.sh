@@ -11,6 +11,6 @@ sed -i 's/ -pthread -Wextra/ -Wextra/' CMakeLists.txt
 
 # Setup build arguments
 export CMAKE_GENERATOR="Unix Makefiles"
-export CMAKE_ARGS="${CMAKE_ARGS} -DEMSCRIPTEN=1 -DUSE_OPENMP=OFF -DCMAKE_TOOLCHAIN_FILE=${toolchain_path} -DCMAKE_PROJECT_INCLUDE=${RECIPE_DIR}/overwriteProp.cmake"
+export CMAKE_ARGS="${CMAKE_ARGS} -DEMSCRIPTEN=1 -DUSE_OPENMP=OFF -DCMAKE_TOOLCHAIN_FILE=${toolchain_path}"
 
 $PYTHON -m pip install . ${PIP_ARGS} -vv

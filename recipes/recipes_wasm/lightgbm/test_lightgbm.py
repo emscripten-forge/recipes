@@ -1,3 +1,5 @@
+from importlib.metadata import version
+
 import numpy as np
 
 
@@ -19,4 +21,4 @@ def test_lightgbm_regression():
 def test_lightgbm_version():
     import lightgbm as lgb
 
-    assert lgb.__version__ == "4.7.0"
+    assert lgb.__version__ == version("lightgbm")
