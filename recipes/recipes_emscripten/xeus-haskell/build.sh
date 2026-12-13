@@ -16,5 +16,4 @@ emcmake cmake \
   -DCMAKE_EXE_LINKER_FLAGS="" \
   -DCMAKE_SHARED_LINKER_FLAGS="" \
   -DCMAKE_SYSTEM_NAME=Emscripten
-cmake --build build --config Release
-cmake --install build --config Release
+make -C build install
