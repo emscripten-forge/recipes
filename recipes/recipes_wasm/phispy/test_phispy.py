@@ -1,4 +1,5 @@
 import random
+from importlib.metadata import version as distribution_version
 
 
 def _dna_with_repeat():
@@ -15,7 +16,7 @@ def test_phispy_import():
     import PhiSpyModules
     from PhiSpyModules import version
 
-    assert version.__version__ == "5.0.10"
+    assert version.__version__ == distribution_version("PhiSpy")
 
 
 def test_phispy_submodules_import():
