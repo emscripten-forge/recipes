@@ -3,9 +3,9 @@
 set -eux
 
 export FLAGS="-DNDEBUG -fPIC -fwasm-exceptions"
-export CFLAGS="${CFLAGS:-} ${FLAGS}"
-export CXXFLAGS="${CXXFLAGS:-} ${FLAGS}"
-export LDFLAGS="${LDFLAGS:-} -fwasm-exceptions"
+export CFLAGS="${CFLAGS:-} ${FLAGS} ${EM_FORGE_SIDE_MODULE_CFLAGS}"
+export CXXFLAGS="${CXXFLAGS:-} ${FLAGS} ${EM_FORGE_SIDE_MODULE_CFLAGS}"
+export LDFLAGS="${LDFLAGS:-} ${EM_FORGE_SIDE_MODULE_LDFLAGS} -fwasm-exceptions"
 
 emscripten_root=$(em-config EMSCRIPTEN_ROOT)
 toolchain_path="${emscripten_root}/cmake/Modules/Platform/Emscripten.cmake"
