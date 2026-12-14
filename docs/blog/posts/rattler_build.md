@@ -19,7 +19,7 @@ And to make it even better, test dependencies can be specified for the host plat
 This means we can now install the [pyjs-code-runner](https://github.com/emscripten-forge/pyjs-code-runner) which can be used
 to run wasm in a headless browser.
 
-This allows to have a proper test section in the recipe.yaml file like in the [regex](https://github.com/emscripten-forge/recipes/tree/main/recipes/recipes_emscripten/regex) recipe:
+This allows to have a proper test section in the recipe.yaml file like in the [regex](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_wasm/regex) recipe:
 
 ```yaml
 
