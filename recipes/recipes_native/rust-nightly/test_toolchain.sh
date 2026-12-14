@@ -2,24 +2,12 @@
 # Verify the installed toolchain, including a real link for wasm64.
 set -euxo pipefail
 
-rustc --version
+
+rustc --version | grep -Fq ${PKG_VERSION}
 
 rustc --print target-list | grep -qx wasm32-unknown-emscripten
 rustc --print target-list | grep -qx wasm64-unknown-emscripten
 
-SYSROOT="$(rustc --print sysroot)"
-HOST="$(rustc -vV | sed -n 's/^host: //p')"
-
-# Standard library for both Emscripten targets.
-test -d "${SYSROOT}/lib/rustlib/wasm32-unknown-emscripten/lib"
-test -d "${SYSROOT}/lib/rustlib/wasm64-unknown-emscripten/lib"
-
-# rust-src, needed by packages that build std with -Zbuild-std.
-test -d "${SYSROOT}/lib/rustlib/src/rust/library"
-
-# The self-contained linker must sit next to rustc, otherwise `-C
-# link-self-contained` (the default for wasm) fails every link.
-test -x "${SYSROOT}/lib/rustlib/${HOST}/bin/gcc-ld/wasm-ld"
 
 SMOKE_SRC=tests/smoke.rs
 

@@ -1,0 +1,70 @@
+context:
+  name: jq
+  version: 1.8.2
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/jqlang/${{ name }}/releases/download/${{ name }}-${{ version }}/${{ name }}-${{ version }}.tar.gz
+  sha256: 71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler("c") }}
+  - make
+
+tests:
+- package_contents:
+    files:
+    - bin/jq.js
+    - bin/jq.wasm
+- script: |
+    OUTPUT=$(run_modularized $PREFIX/bin/jq.js --version)
+    if [[ "$OUTPUT" != "jq-${{ version }}" ]]; then
+      echo "Unexpected output: $OUTPUT"
+      exit 1
+    fi
+  requirements:
+    build:
+    - run_modularized >= 0.1.2
+- script: |
+    OUTPUT=$(run_modularized $PREFIX/bin/jq.js -M -n '1+1')
+    if [[ "$OUTPUT" != "2" ]]; then
+      echo "Unexpected output: $OUTPUT"
+      exit 1
+    fi
+  requirements:
+    build:
+    - run_modularized >= 0.1.2
+- script: |
+    # Check regex support using vendored oniguruma.
+    OUTPUT=$(run_modularized $PREFIX/bin/jq.js -M -n '"abc" | test("b")')
+    if [[ "$OUTPUT" != "true" ]]; then
+      echo "Unexpected output: $OUTPUT"
+      exit 1
+    fi
+  requirements:
+    build:
+    - run_modularized >= 0.1.2
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: MIT AND BSD-2-Clause
+  license_file:
+  - COPYING
+  - vendor/oniguruma/COPYING
+  summary: Command-line JSON processor
+  homepage: https://jqlang.org/
+  documentation: https://jqlang.org/manual/
+
+extra:
+  recipe-maintainers:
+  - ianthomas23
