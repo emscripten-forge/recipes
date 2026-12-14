@@ -34,7 +34,13 @@ def main():
         "--browser-channel",
         help="Playwright Chromium channel, such as chrome or chromium.",
     )
+    parser.add_argument(
+        "--async-script", type=Path, metavar="FILE",
+        help="Run a script and await its main() instead of running pytest.",
+    )
     args = parser.parse_args()
+    if args.async_script is not None and not args.async_script.is_file():
+        parser.error(f"Async script does not exist: {args.async_script}")
     print("Running the main function")
     # get the conda env from the env var "PREFIX"
     prefix = os.environ["PREFIX"]
@@ -69,6 +75,8 @@ def main():
     # copy all test files to the "tests" dir
     for test_file in test_files:
         shutil.copy(test_file, tests_dir)
+    if args.async_script is not None:
+        shutil.copy(args.async_script, tests_dir / args.async_script.name)
     
 
 
@@ -116,8 +124,8 @@ def main():
                 conda_env=prefix,
                 relocate_prefix="/",
                 backend_type=backend_type,
-                script="main.py",
-                async_main=False,
+                script=args.async_script.name if args.async_script is not None else "main.py",
+                async_main=args.async_script is not None,
                 mounts=[
                     (MAIN_MOUNT_DIR, virtual_work_dir),
                     (Path(tests_dir).resolve(), virtual_work_dir),
