@@ -1,0 +1,56 @@
+context:
+  name: BiocGenerics
+  version: 0.60.1
+
+package:
+  name: bioconductor-${{ name | lower }}
+  version: ${{ version }}
+
+source:
+  url:
+  - https://www.bioconductor.org/packages/release/bioc/src/contrib/${{ name }}_${{ version }}.tar.gz
+  - https://www.bioconductor.org/packages/release/bioc/src/contrib/Archive/${{ name }}/${{ name }}_${{ version }}.tar.gz
+  sha256: 6f9e65bbb2fc2b95d5fcf303065b958f9a69d31ad9417c5132e403dc6b4ea983
+
+build:
+  number: 0
+  skip: ${{ r_base >= '4.6.0' }}
+  script: $R CMD INSTALL $R_ARGS .
+
+requirements:
+  build:
+  - cross-r-base ==${{ r_base }}
+  - r-generics
+  host:
+  - r-base ==${{ r_base }}
+  - r-generics
+  run:
+  - r-generics
+
+tests:
+- package_contents:
+    files:
+    - lib/R/library/${{ name }}/R/${{ name }}*
+- script:
+  - run_r_test test_${{ name }}.R
+  - generic-testing
+  files:
+    recipe:
+    - test_${{ name }}.R
+  requirements:
+    build:
+    - r-wasm-tester
+    - generic-testing
+
+about:
+  homepage: https://bioconductor.org/packages/${{ name }}
+  repository: https://github.com/Bioconductor/${{ name }}
+  license: Artistic-2.0
+  license_file:
+  - ${{ PREFIX }}/lib/R/share/licenses/Artistic-2.0
+  summary: S4 generic functions used in Bioconductor
+
+extra:
+  recipe-maintainers:
+  - DerThorsten
+  - IsabelParedes
