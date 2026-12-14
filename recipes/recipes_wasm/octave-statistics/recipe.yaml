@@ -1,0 +1,50 @@
+context:
+  name: statistics
+  version: 2.1.4
+
+package:
+  name: octave-${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/gnu-octave/statistics/releases/download/release-${{ version }}/statistics-${{ version 
+    }}.tar.gz
+  sha256: 09f3cca21c2257f92721497e1e28ae259328204ffe4dbbdbf40f36695c7cc051
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - make
+  host:
+  - octave
+  run:
+  - octave-datatypes >=1.5.0
+
+tests:
+- package_contents:
+    files:
+    - share/octave/packages/${{ name }}-${{ version }}/Distribution_Functions/normcdf.m
+    - share/octave/packages/${{ name }}-${{ version }}/editDistance.oct
+- script:
+  - node "$PREFIX/bin/octave-cli" "./statistics.m"
+  - generic-testing
+  files:
+    recipe:
+    - statistics.m
+  requirements:
+    build:
+    - nodejs
+    - generic-testing
+
+about:
+  homepage: https://github.com/gnu-octave/statistics
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: The Statistics package for GNU Octave
+
+extra:
+  recipe-maintainers:
+  - arjxn-py
