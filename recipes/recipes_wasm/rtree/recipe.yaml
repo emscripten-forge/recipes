@@ -1,0 +1,72 @@
+context:
+  name: rtree
+  version: 1.4.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/rtree-${{ version }}.tar.gz
+  sha256: c6b1b3550881e57ebe530cc6cffefc87cd9bf49c30b37b894065a9f810875e46
+
+build:
+  number: 0
+  script:
+  # rtree.finder only looks next to the package, in cwd or via SPATIALINDEX_C_LIBRARY
+  # (ctypes.util.find_library does not work on emscripten): also look in <prefix>/lib.
+  - sed -i 's|_candidates += \[_cwd / "lib", _cwd, Path("")\]|_candidates += [_cwd / "lib", _cwd, _sys_prefix / "lib", Path("")]|' rtree/finder.py
+  - grep -q '_sys_prefix / "lib"' rtree/finder.py
+  - ${{ PYTHON }} -m pip install . ${{ PIP_ARGS }}
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - pip
+  - cross-python_${{ target_platform }}
+  host:
+  - python-dev
+  - setuptools >=61
+  - wheel
+  run:
+  - python
+  - libspatialindex
+
+tests:
+- script: pytester
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+  files:
+    recipe:
+    - test_rtree.py
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/Toblerity/rtree
+  repository: https://github.com/Toblerity/rtree
+  license: MIT
+  license_family: MIT
+  license_file: LICENSE.txt
+  summary: R-Tree spatial index for Python GIS (ctypes wrapper of libspatialindex)
+
+extra:
+  # ctypes calls into libspatialindex_c fail on wasm64 ("Cannot convert 0 to a BigInt")
+  ci:
+    platforms:
+      emscripten-wasm32: true
+      emscripten-wasm64: false
+  recipe-maintainers:
+  - Alex-PLACET
