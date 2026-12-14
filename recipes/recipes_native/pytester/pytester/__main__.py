@@ -35,6 +35,10 @@ def main():
         help="Playwright Chromium channel, such as chrome or chromium.",
     )
     parser.add_argument(
+        "--browser-arg", action="append", default=[],
+        help="Extra browser argument, repeatable (use --browser-arg=--flag).",
+    )
+    parser.add_argument(
         "--async-script", type=Path, metavar="FILE",
         help="Run a script and await its main() instead of running pytest.",
     )
@@ -120,6 +124,8 @@ def main():
             backend_kwargs = backend_kwargs_factory()
             if args.browser_channel is not None:
                 backend_kwargs["channel"] = args.browser_channel
+            if args.browser_arg:
+                backend_kwargs["args"] = args.browser_arg
             run(
                 conda_env=prefix,
                 relocate_prefix="/",
