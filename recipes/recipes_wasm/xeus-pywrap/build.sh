@@ -38,6 +38,9 @@ cmake ${CMAKE_ARGS} ..                                      \
     -DCMAKE_INSTALL_PREFIX=$PREFIX                          \
     -DXEUS_PYWRAP_INSTALL_XEUS_ECHO_KERNEL=OFF              \
     -DXEUS_PYWRAP_INSTALL_XEUS_SHAKESPEARELANG_KERNEL=OFF   \
+    -DXEUS_PYWRAP_INSTALL_XEUS_BRAINFUCK_KERNEL=OFF         \
+    -DXEUS_PYWRAP_INSTALL_XEUS_BASIC_KERNEL=OFF             \
+    -DXEUS_PYWRAP_INSTALL_XEUS_PYEXEC_KERNEL=OFF            \
     -DCMAKE_BUILD_TYPE=Release                        \
     -DCMAKE_PREFIX_PATH=$PREFIX                       \
     -DCMAKE_INSTALL_PREFIX=$PREFIX                    \

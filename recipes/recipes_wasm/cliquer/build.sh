@@ -19,6 +19,6 @@ mkdir -p "${PREFIX}/lib"
 mkdir -p "${PREFIX}/include/cliquer"
 mkdir -p "${PREFIX}/bin"
 
-cp libcliquer.a libcliquer.so "${PREFIX}/lib/"
+cp libcliquer.a "${PREFIX}/lib/"
 cp cliquer.h set.h graph.h misc.h reorder.h cliquerconf.h "${PREFIX}/include/cliquer/"
 cp cl cl.wasm "${PREFIX}/bin/"
