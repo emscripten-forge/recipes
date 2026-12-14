@@ -319,3 +319,42 @@ requirements:
   run:
   - ${{ pin_compatible('libflang-rt-static', lower_bound='x.x', upper_bound='x.x') }}
 ```
+
+## Zig
+
+Zig cross-compiles to `wasm32-emscripten` and `wasm64-emscripten`, but it ships neither Emscripten's libc nor a linker for Emscripten modules. A Zig recipe therefore builds a static archive with `zig build` and, if it needs a shared library or an executable, links it with `emcc`.
+
+`${{ compiler('zig') }}` installs the Zig compiler with the matching Emscripten toolchain (`zig_emscripten-wasm32` / `zig_emscripten-wasm64`) and exports:
+
+- `ZIG_TARGET`: `wasm32-emscripten` or `wasm64-emscripten`.
+- `ZIG_ARGS`: arguments for `zig build`, `-Dtarget=$ZIG_TARGET` and `--search-prefix $PREFIX`. `-Dtarget` requires the project's `build.zig` to use `b.standardTargetOptions()`.
+
+```yaml
+requirements:
+  build:
+  - ${{ compiler('zig') }}
+  - zig 0.17.0.*  # only if the project needs a specific Zig release
+```
+
+```bash
+export ZIG_GLOBAL_CACHE_DIR="$SRC_DIR/zig-global-cache"
+
+zig build ${ZIG_ARGS} --prefix "$PREFIX" -Doptimize=ReleaseSmall
+
+# Shared library: let emcc turn the archive into a side module.
+emcc ${CFLAGS} -O2 -shared \
+    -Wl,--whole-archive "$PREFIX/lib/libpackage.a" -Wl,--no-whole-archive \
+    -o "$PREFIX/lib/libpackage.so"
+```
+
+Zig code is position independent on Emscripten targets, so the archive can be linked into side modules as is. Things to keep in mind:
+
+- Emscripten owns the linear memory. Zig's default `std.heap.page_allocator` calls `memory.grow` behind its back, so use `std.heap.c_allocator` (with `link_libc = true`) or override `os.heap.page_allocator` in the root source file, as the patch of [libghostty-vt](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_wasm/libghostty-vt) does.
+- Zig cannot link executables for Emscripten and `pub fn main` is not exported from an archive: export the entry point from C-ABI code (`export fn main(argc: c_int, argv: [*][*:0]u8) c_int`) and link the archive with `emcc`.
+- C sources compiled by `zig build` need Emscripten's headers: add `--search-prefix "$EMSCRIPTEN_FORGE_EMSDK_DIR/upstream/emscripten/cache/sysroot"`.
+
+Test the library from C with `emcc` and `node`, as in the [libghostty-vt](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_wasm/libghostty-vt) tests, and include `generic-testing`.
+
+Example recipes:
+
+* [libghostty-vt](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_wasm/libghostty-vt) (static + shared outputs)

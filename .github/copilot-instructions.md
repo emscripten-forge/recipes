@@ -162,6 +162,19 @@ requirements:
   - cffi
 ```
 
+**Zig packages:**
+Build a static archive with `zig build ${ZIG_ARGS}` (`${{ compiler('zig') }}` sets `ZIG_TARGET` and `ZIG_ARGS`, `build.zig` must use `b.standardTargetOptions()`); link shared libraries and executables with `emcc`:
+```yaml
+requirements:
+  build:
+  - ${{ compiler('zig') }}
+```
+```bash
+zig build ${ZIG_ARGS} --prefix "$PREFIX" -Doptimize=ReleaseSmall
+emcc ${CFLAGS} -O2 -shared -Wl,--whole-archive "$PREFIX/lib/libpackage.a" -Wl,--no-whole-archive -o "$PREFIX/lib/libpackage.so"
+```
+Zig's default `std.heap.page_allocator` conflicts with Emscripten's memory management: use `std.heap.c_allocator`. See `libghostty-vt`.
+
 In `recipe.yaml`:
 ```yaml
 build:
@@ -374,6 +387,7 @@ requirements:
 - `meson-python` - for Python packages using Meson
 - `cython` - for Python C extensions
 - `rust-nightly`, `maturin` - for Rust-based Python packages
+- `${{ compiler('zig') }}` - for Zig packages (`ZIG_ARGS`, `ZIG_TARGET`)
 - `cross-python_${{ target_platform }}` - for cross-compiling Python extensions
 
 **Environment variables:**
