@@ -14,7 +14,11 @@ import fnmatch
 import shutil
 import sys
 from ruamel.yaml import YAML
-from .constants import RECIPES_EMSCRIPTEN_DIR, TO_MIGRATE_RECIPES_EMSCRIPTEN_DIR, PKG_EXTENSIONS
+from .constants import (
+    RECIPES_WASM_DIR,
+    TO_MIGRATE_RECIPES_EMSCRIPTEN_DIR,
+    PKG_EXTENSIONS,
+)
 import contextlib
 from collections import defaultdict
 from pprint import pprint
@@ -311,8 +315,8 @@ def post_tentative_build( filtered_to_migrate_dir, output_dir, target_platform, 
 
 
                 # move build recipes from filtered_to_migrate_dir
-                # to the actual recipe dir RECIPES_EMSCRIPTEN_DIR
-                # copy filtered_to_migrate_dir/<RECIPE> to RECIPES_EMSCRIPTEN_DIR/<RECIPE> 
+                # to the actual recipe dir RECIPES_WASM_DIR
+                # copy filtered_to_migrate_dir/<RECIPE> to RECIPES_WASM_DIR/<RECIPE>
                 for recipe_dir in successful_builds:
 
                     # this is the recipe where we already applied some transformations
@@ -322,7 +326,7 @@ def post_tentative_build( filtered_to_migrate_dir, output_dir, target_platform, 
                     # where the original recipe is located
                     src_dir_original = TO_MIGRATE_RECIPES_EMSCRIPTEN_DIR / recipe_dir
 
-                    dst_dir = RECIPES_EMSCRIPTEN_DIR / recipe_dir
+                    dst_dir = RECIPES_WASM_DIR / recipe_dir
 
                     
                     if  dst_dir.exists():
