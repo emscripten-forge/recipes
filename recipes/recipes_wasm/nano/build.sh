@@ -4,21 +4,21 @@ export TERMINFO=$($PREFIX/bin/ncurses6-config --terminfo)
 export XTERM_256COLOR=$TERMINFO/x/xterm-256color
 export NANORC=$PWD/nanorc
 
+export EMCC_CFLAGS="${EMCC_CFLAGS} -Oz"
+
 export CONFIG_CFLAGS="\
     $NCURSES_CFLAGS \
-    -Os \
     "
 export CONFIG_LDFLAGS="\
     $NCURSES_LDFLAGS \
-    -Os \
-    --minify=0 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
-    -sEXPORTED_RUNTIME_METHODS=FS,ENV,getEnvStrings,TTY \
+    -sEXPORTED_RUNTIME_METHODS=FS,ENV,PROXYFS,TTY \
     -sEXPORTED_FUNCTIONS=_main,_raise \
     -sFORCE_FILESYSTEM=1 \
     -sMODULARIZE=1 \
     -sLZ4 \
+    -lproxyfs.js \
     "
 
 # ac_cv_lib_ncurses_initscrn below is needed for wasm64 as it is not auto-detected.

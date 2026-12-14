@@ -1,7 +1,7 @@
 """Tests of the `cdb` library packages. These are Cadabra notebooks (.cnb)
 which are compiled to Python on first import by the import hook installed by
-`cadabra2_defaults`; two of them use compiled helpers which, in this build,
-live inside the cadabra2 extension module."""
+`cadabra2`; two of them use compiled helpers which, in this build, live inside
+the cadabra2 extension module."""
 
 import os
 import textwrap
@@ -25,9 +25,10 @@ def test_import_hook_installed():
     import importlib
     import sys
 
-    import cadabra2_defaults
+    import cadabra2
+    import cdb_package_compiler
 
-    assert cadabra2_defaults.PackageCompiler in sys.meta_path
+    assert cdb_package_compiler.PackageCompiler in sys.meta_path
     # Called by micropip/pip after installing packages; must not trip over
     # the import hook (patches/0002).
     importlib.invalidate_caches()
