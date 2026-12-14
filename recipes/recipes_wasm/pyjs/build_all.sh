@@ -16,14 +16,6 @@ else
     exit 1
 fi
 
-# The main module and its side modules must share WebGPU's future manager.
-# Route timed waits through pyjs' JSPI task-state handling.
-embuilder build emdawnwebgpu
-EMDAWN_PORT="${PREFIX}/share/pyjs/emdawnwebgpu"
-mkdir -p "${EMDAWN_PORT}"
-cp -a "$(em-config CACHE)/ports/emdawnwebgpu/emdawnwebgpu_pkg/." "${EMDAWN_PORT}/"
-patch -d "${EMDAWN_PORT}" -p1 < "${RECIPE_DIR}/patches/0002-emdawnwebgpu-jspi-state.patch"
-
 # detect python version (e.g. 3.14)
 PY_VER=$(basename "$PREFIX"/include/python3.* | sed 's/^python//')
 echo "Detected Python version:" $PY_VER
@@ -41,7 +33,6 @@ emcmake cmake ${CMAKE_ARGS} -S . -B _build_conda \
     -DCMAKE_INSTALL_PREFIX=$PREFIX \
     -DCMAKE_C_FLAGS="${M64_FLAGS}" \
     -DCMAKE_CXX_FLAGS="${M64_FLAGS}" \
-    -DPYJS_EMDAWNWEBGPU_PORT="${EMDAWN_PORT}/emdawnwebgpu.port.py" \
     -DWASM64=$USE_WASM64 \
     -DPY_VERSION=$PY_VER
 
