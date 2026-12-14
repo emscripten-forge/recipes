@@ -1,11 +1,11 @@
 context:
-  version: 6.2.0
+  version: 7.0.0
   name: pyjs
-  build_number: 0
+  build_number: 2
 
 source:
   url: https://github.com/emscripten-forge/pyjs/archive/refs/tags/${{ version }}.tar.gz
-  sha256: d8143748bd58c42304ba946d0d0da6fb41b05e1529e4739fa5e5ae15bb876565
+  sha256: 1f1fd204cc3829056a037d3d9738734c066e0faa1481b0dc1ca22906ae691244
 build:
   number: ${{ build_number }}
 
@@ -39,8 +39,42 @@ outputs:
     - liblzma-static
 
 
-# libpyjs + header + cmake config + the runtime (pyjs_runtime_browser.{js,wasm})
-# of THIS architecture
+# the runtime (pyjs_runtime_browser.{js,mjs,wasm}) of THIS architecture,
+# alone: a page needs only this, the JavaScript (pyjs-npm) and its packages,
+# not the static library. .mjs: the ES module the JavaScript of pyjs-npm
+# imports (as in the npm package), .js: the classic script
+- package:
+    name: pyjs-runtime
+    version: ${{ version }}
+  inherit: pyjs-build
+
+  build:
+    script: echo "nothing to do here, we take all content from the pyjs-build package"
+    files:
+      include:
+      - lib_js/pyjs/pyjs_runtime_browser.*
+  requirements:
+    host:
+    - libpython-static
+    # (the python linked into the runtime; a constraint only, so the runtime
+    # does not pull in the static library)
+    run_constraints:
+    - ${{ pin_compatible("libpython-static", lower_bound="x.x.x", upper_bound="x.x.x") }}
+  tests:
+    - package_contents:
+        strict: false
+        files:
+          - lib_js/pyjs/pyjs_runtime_browser.js
+          - lib_js/pyjs/pyjs_runtime_browser.mjs
+          - lib_js/pyjs/pyjs_runtime_browser.wasm
+    - script: generic-testing
+      requirements:
+        build:
+        - generic-testing
+
+
+# libpyjs + header + cmake config (who links it builds a runtime of their own;
+# pyjs' runtime is pyjs-runtime)
 - package:
     name: libpyjs-static
     version: ${{ version }}
@@ -51,6 +85,7 @@ outputs:
     files:
       exclude:
       - "**/*.py"
+      - lib_js/pyjs/pyjs_runtime_browser.*
   requirements:
     host:
     - libpython-static
@@ -66,8 +101,6 @@ outputs:
           - include/pyjs/pyjs.h
           - lib/cmake/pyjs/pyjsConfig.cmake
           - lib/cmake/pyjs/pyjsTargets.cmake
-          - lib_js/pyjs/pyjs_runtime_browser.js
-          - lib_js/pyjs/pyjs_runtime_browser.wasm
     - script: generic-testing
       requirements:
         build:
@@ -100,7 +133,7 @@ outputs:
 
 # The JavaScript of the pyjs npm package (lib_js/pyjs/npm: dist/ + package.json
 # + LICENSE), no runtime and no wasm: whoever has a conda env with pyjs-dev
-# (pyjs-code-runner) serves the runtime of libpyjs-static + the packed env as
+# (pyjs-code-runner) serves the runtime of pyjs-runtime + the packed env as
 # `assetsUrl` and drives them with this JavaScript.
 # Plain JavaScript (esbuild of npm/src), the same in the wasm32 and the wasm64
 # build; still built per architecture (no noarch), like the other outputs.
@@ -136,12 +169,13 @@ outputs:
     run:
     - ${{ pin_subpackage("pyjs", exact=True) }}
     - ${{ pin_subpackage("libpyjs-static", exact=True) }}
+    - ${{ pin_subpackage("pyjs-runtime", exact=True) }}
     - ${{ pin_subpackage("pyjs-npm", exact=True) }}
     run_exports:
     - ${{ pin_subpackage('pyjs', exact=True) }}
   tests:
   # the whole chain in a browser: this env (python + pyjs), its runtime
-  # (libpyjs-static) and the npm JavaScript (pyjs-npm), put together by
+  # (pyjs-runtime) and the npm JavaScript (pyjs-npm), put together by
   # pyjs-code-runner (conda env mode), main thread and worker
   - script:
     - playwright install chromium
