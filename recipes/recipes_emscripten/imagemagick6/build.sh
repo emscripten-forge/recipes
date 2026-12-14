@@ -73,7 +73,7 @@ emconfigure ./configure \
     --with-png=yes \
     --with-raqm=no \
     --with-raw=no \
-    --with-rsvg=yes \
+    --with-rsvg=no \
     --with-tiff=yes \
     --with-webp=no \
     --with-wmf=no \
