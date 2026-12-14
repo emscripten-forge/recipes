@@ -1,0 +1,16 @@
+On wasm64 (MEMORY64) the pointer argument of an EM_JS function arrives as a
+BigInt: stringToUTF8 then throws (BigInt + Number), in InitWindow. Number()
+converts it (and keeps a wasm32 pointer as it is).
+
+--- a/src/platforms/rcore_web.c
++++ b/src/platforms/rcore_web.c
+@@ -151,7 +151,8 @@
+ // JS: Set the canvas id provided by the module configuration
+ EM_JS(void, SetCanvasIdJs, (char *out, int outSize), {
+     var canvasId = "#" + Module.canvas.id;
+-    stringToUTF8(canvasId, out, outSize);
++    // Number(): on wasm64 (MEMORY64) the pointer arrives as a BigInt
++    stringToUTF8(canvasId, Number(out), outSize);
+ });
+
+ //----------------------------------------------------------------------------------
