@@ -1,0 +1,67 @@
+context:
+  name: scikit-rf
+  version: 2.3.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/s/scikit-rf/scikit_rf-${{ version }}.tar.gz
+  sha256: 3bae224a2eecfcae0bbc115dff1c99b569926d7ac6593aef96b6dd2ffcdbdcf5
+
+build:
+  number: 0
+  script: ${PYTHON} -m pip install . -vv --no-deps --no-build-isolation ${PIP_ARGS}
+  files:
+    exclude:
+    - '**/tests/**'
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - python
+  - cross-python_${{ target_platform }}
+  - pip
+  host:
+  - python-dev
+  - pip
+  - setuptools
+  - wheel
+  run:
+  - python
+  - numpy >=1.21
+  - scipy >=1.7
+  - pandas >=1.1
+  - typing_extensions
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_scikit_rf.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://scikit-rf.org/
+  license: BSD-3-Clause
+  summary: Object Oriented Microwave Engineering
+  documentation: https://scikit-rf.readthedocs.io/en/latest/
+  repository: https://github.com/scikit-rf/scikit-rf
+
+extra:
+  recipe-maintainers:
+  - DerThorsten
