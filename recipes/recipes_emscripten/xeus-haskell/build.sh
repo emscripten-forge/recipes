@@ -3,6 +3,7 @@ set -ex
 emcmake cmake \
   -S $PWD \
   -B build \
+  -DCMAKE_PROJECT_INCLUDE="$RECIPE_DIR/shared_libs.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DCMAKE_PREFIX_PATH="$PREFIX" \
