@@ -1,0 +1,66 @@
+context:
+  version: "7.2"
+
+package:
+  name: dynare
+  version: ${{ version }}
+
+source:
+  url: https://www.dynare.org/release/source/dynare-${{ version }}.tar.xz
+  sha256: 88204354739547117b315e8fa3f8780a7570c576efd12f6a292f2a2468bb7a3c
+  patches:
+  - patches/0001-Call-the-preprocessor-as-an-oct-function.patch
+  - patches/0002-Do-not-fail-when-system-is-unavailable-in-x13-lookup.patch
+  - patches/0003-Match-kronecker-fallbacks-to-the-MEX-API.patch
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - bison
+  - flex
+  host:
+  - octave
+  - libboost-headers
+
+tests:
+- package_contents:
+    files:
+    - lib/dynare/mex/octave/dynare_preprocessor.oct
+    - lib/dynare/matlab/dynare.m
+    - lib/dynare/matlab/dynare_version.m
+- script:
+  - node "$PREFIX/bin/octave-cli" ./test_preprocessor.m
+  - generic-testing
+  files:
+    recipe:
+    - test_preprocessor.m
+    - collard_2001_theoretical_moments.mod
+  requirements:
+    build:
+    - nodejs
+    - generic-testing
+- script:
+  - node "$PREFIX/bin/octave-cli" ./test_dynare.m
+  files:
+    recipe:
+    - test_dynare.m
+    - collard_2001_theoretical_moments.mod
+  requirements:
+    build:
+    - nodejs
+    run:
+    - octave-statistics
+    - octave-datatypes
+
+about:
+  homepage: https://www.dynare.org
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: Dynare for GNU Octave
+
+extra:
+  recipe-maintainers:
+  - arjxn-py
