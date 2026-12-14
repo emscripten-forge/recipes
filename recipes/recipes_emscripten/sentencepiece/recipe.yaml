@@ -1,0 +1,75 @@
+context:
+  name: sentencepiece
+  version: 0.2.2
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/google/sentencepiece/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 92381f713e094a15a1ccff1ac4a5315a4c4b82a99ac1332d6ac53c9dc8e1bcf1
+  # 0.2.2 uses absl::StatusBuilder / status_macros.h, which only exist in
+  # abseil-cpp >= 20260526.0; 4x still ships 20260107.1.
+  patches:
+  - absl-status-builder-compat.patch
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+  - libprotobuf
+  host:
+  - libabseil
+  - libprotobuf
+  run:
+  - libabseil
+  - libprotobuf
+
+tests:
+- package_contents:
+    lib:
+    - libsentencepiece.a
+    include:
+    - sentencepiece_processor.h
+    - sentencepiece_trainer.h
+    files:
+    - lib/cmake/sentencepiece/sentencepieceConfig.cmake
+    - lib/cmake/sentencepiece/sentencepieceConfigVersion.cmake
+- script:
+  - build_tests.sh
+  requirements:
+    build:
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+  files:
+    recipe:
+    - build_tests.sh
+    - tests/
+
+about:
+  homepage: https://github.com/google/sentencepiece
+  license: Apache-2.0
+  license_family: Apache
+  license_file: LICENSE
+  summary: Unsupervised text tokenizer for Neural Network-based text generation
+  description: |
+    SentencePiece is an unsupervised text tokenizer and detokenizer mainly for
+    Neural Network-based text generation systems where the vocabulary size is
+    predetermined prior to the neural model training. It implements subword
+    units (BPE and unigram language model) with the extension of direct training
+    from raw sentences.
+  documentation: https://github.com/google/sentencepiece
+  repository: https://github.com/google/sentencepiece
+
+extra:
+  skip-auto-updates: true
+  recipe-maintainers:
+  - Alex-PLACET

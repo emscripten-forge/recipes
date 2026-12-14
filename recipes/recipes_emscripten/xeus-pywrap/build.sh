@@ -10,6 +10,16 @@ export CMAKE_SYSTEM_PREFIX_PATH=$PREFIX
 
 echo "PYTHON VER" $PY_VER
 
+# xeus-pywrap >= 0.1.2 no longer links the python util libs itself
+PYTHON_UTIL_LIBS="$PREFIX/lib/libbz2.a;\
+$PREFIX/lib/libz.a;\
+$PREFIX/lib/libsqlite3.a;\
+$PREFIX/lib/libffi.a;\
+$PREFIX/lib/libzstd.a;\
+$PREFIX/lib/libssl.a;\
+$PREFIX/lib/libcrypto.a;\
+$PREFIX/lib/liblzma.a"
+
 # Configure step    
 cmake ${CMAKE_ARGS} ..                                      \
     -GNinja                                                 \
@@ -18,6 +28,9 @@ cmake ${CMAKE_ARGS} ..                                      \
     -DCMAKE_INSTALL_PREFIX=$PREFIX                          \
     -DXEUS_PYWRAP_INSTALL_XEUS_ECHO_KERNEL=OFF              \
     -DXEUS_PYWRAP_INSTALL_XEUS_SHAKESPEARELANG_KERNEL=OFF   \
+    -DXEUS_PYWRAP_INSTALL_XEUS_BRAINFUCK_KERNEL=OFF         \
+    -DXEUS_PYWRAP_INSTALL_XEUS_BASIC_KERNEL=OFF             \
+    -DPYTHON_UTIL_LIBS="$PYTHON_UTIL_LIBS"                  \
     -DPYTHON_SITE_PACKAGES=$PREFIX/lib/python${PY_VER}/site-packages \
     -DPython_INCLUDE_DIRS=$PREFIX/include/python${PY_VER} \
     -DPython_LIBRARY=$PREFIX/lib/libpython${PY_VER}.a \
