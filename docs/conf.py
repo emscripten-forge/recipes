@@ -49,6 +49,16 @@ _OGP_PAGE_META = {
             "emscripten-wasm64."
         ),
     },
+    "blog/posts/fun_with_forge": {
+        "og:type": "article",
+        "og:image": "https://emscripten-forge.org/_static/og_image_fun_with_forge.png",
+        "og:image:alt": "Fun with Forge: Python in the browser, outside of JupyterLite",
+        "og:description": (
+            "Emscripten-forge outside of JupyterLite: Python in a plain web page with "
+            "pyjs, and what has been built with it: Box2D, raylib, Kivy, pygame and a "
+            "reinforcement learning gym."
+        ),
+    },
 }
 _OGP_PAGE_EXTRA_TAGS = {
     "blog/posts/r_shiny": [
@@ -61,6 +71,12 @@ _OGP_PAGE_EXTRA_TAGS = {
         '<meta property="article:author" content="Isabel Paredes" />',
         '<meta property="article:tag" content="compiler" />',
         '<meta property="article:tag" content="wasm" />',
+    ],
+    "blog/posts/fun_with_forge": [
+        '<meta property="article:published_time" content="2026-12-14T00:00:00Z" />',
+        '<meta property="article:author" content="Thorsten Beier" />',
+        '<meta property="article:tag" content="python" />',
+        '<meta property="article:tag" content="pyjs" />',
     ],
 }
 
