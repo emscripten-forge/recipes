@@ -25,12 +25,16 @@ tests:
 - script:
     - test -f $PREFIX/include/ffi.h
     - test -f $PREFIX/lib/libffi.a
-    - test -f $PREFIX/lib/pkgconfig/libffi.pc
+    - export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" PKG_CONFIG_PATH=
+    - test "$(pkg-config --variable=includedir libffi)" -ef "$PREFIX/include"
+    - test "$(pkg-config --variable=toolexeclibdir libffi)" -ef "$PREFIX/lib"
+    - pkg-config --libs libffi | grep -qw -- -lffi
     - test -f $PREFIX/share/man/man3/ffi.3
     - generic-testing
   requirements:
     build:
     - generic-testing
+    - pkg-config
 
 about:
   license: MIT
