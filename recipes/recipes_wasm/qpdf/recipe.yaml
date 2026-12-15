@@ -1,0 +1,53 @@
+context:
+  name: qpdf
+  version: 12.4.3
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/qpdf/qpdf/releases/download/v${{ version }}/qpdf-${{ version }}.tar.gz
+  sha256: c65364f01a47bdbbe3347288fcb47974138192b780827ef815fc677429733563
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - make
+  - pkg-config
+  host:
+  - libjpeg-turbo-static
+  - zlib-static
+  run:
+  - ${{ pin_compatible('libjpeg-turbo-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- package_contents:
+    files:
+    - include/qpdf/QPDF.hh
+    - include/qpdf/qpdf-c.h
+    - lib/libqpdf.a
+    - lib/pkgconfig/libqpdf.pc
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://qpdf.sourceforge.io
+  repository: https://github.com/qpdf/qpdf
+  license: Apache-2.0
+  license_family: Apache
+  license_file: LICENSE.txt
+  summary: Library for content-preserving transformations of PDF files (native crypto, static)
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
