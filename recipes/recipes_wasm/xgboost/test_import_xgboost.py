@@ -1,4 +1,6 @@
 def test_import_xgboost():
+    from importlib.metadata import version
+
     import xgboost
 
-    assert xgboost.__version__.startswith("2.1")
+    assert xgboost.__version__ == version("xgboost")

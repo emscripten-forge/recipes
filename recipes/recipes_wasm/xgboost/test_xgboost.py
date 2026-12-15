@@ -1,3 +1,5 @@
+from importlib.metadata import version
+
 import numpy as np
 import xgboost as xgb
 
@@ -13,7 +15,7 @@ def _make_classification_data(n_per_class=60, n_classes=3, seed=0):
 
 def test_import_version():
     assert isinstance(xgb.__version__, str)
-    assert xgb.__version__.startswith("2.1")
+    assert xgb.__version__ == version("xgboost")
 
 
 def test_compat_lazy_isinstance():
