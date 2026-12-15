@@ -1,12 +1,9 @@
 #!/bin/bash
 set -e
 
-# The Emscripten CMake toolchain derives CMAKE_SIZEOF_VOID_P from
-# CMAKE_C_FLAGS, which stays empty for a CXX-only project. On emscripten-wasm64
-# that makes the config version files report a pointer-size mismatch (the
-# sparrow dependency is recorded as 64-bit), so pass the flags set by the
-# platform activation explicitly.
-export CXXFLAGS="${CXXFLAGS} -fPIC"
+# This CXX-only test project does not use CMAKE_ARGS, and the Emscripten
+# toolchain derives CMAKE_SIZEOF_VOID_P from CMAKE_C_FLAGS. On wasm64 pass the
+# platform flags explicitly so it matches the (64-bit) installed packages.
 
 # Build and run simple test using CMake
 echo "Building simple test with CMake..."
