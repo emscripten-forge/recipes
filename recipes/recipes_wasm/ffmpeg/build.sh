@@ -15,6 +15,19 @@ unset SUBDIR
 export CFLAGS="-I${PREFIX}/include ${CFLAGS:-}"
 export LDFLAGS="-L${PREFIX}/lib ${LDFLAGS:-}"
 
+# Host static dependencies ship non-relocatable pkg-config files.
+for pc in aom.pc libwebp.pc libwebpmux.pc libsharpyuv.pc vpx.pc x264.pc opus.pc ogg.pc vorbis.pc vorbisenc.pc; do
+  if [ -f "${PREFIX}/lib/pkgconfig/${pc}" ]; then
+    sed -i -e 's|^prefix=.*|prefix=${pcfiledir}/../..|' \
+      -e 's|^exec_prefix=.*|exec_prefix=${prefix}|' \
+      -e 's|^libdir=.*|libdir=${prefix}/lib|' \
+      -e 's|^includedir=.*|includedir=${prefix}/include|' \
+      -e "s|-L${PREFIX}/lib|-L\${libdir}|g" \
+      "${PREFIX}/lib/pkgconfig/${pc}"
+  fi
+done
+export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
+
 # llvm-nm avoids the broken packaged emnm Python launcher.
 ./configure \
   --prefix="${PREFIX}" \
@@ -30,6 +43,13 @@ export LDFLAGS="-L${PREFIX}/lib ${LDFLAGS:-}"
   --enable-avcodec --enable-avformat --enable-avutil \
   --enable-swscale --enable-swresample \
   --enable-avfilter --enable-avdevice \
+  --enable-libaom \
+  --enable-libx264 \
+  --enable-libvpx \
+  --enable-libwebp \
+  --enable-libopus \
+  --enable-libvorbis \
+  --pkg-config-flags=--static \
   --enable-protocol=file
 
 make -j"${CPU_COUNT:-4}"
@@ -40,5 +60,12 @@ install -Dm644 "${RECIPE_DIR}/cmake/FFmpegConfig.cmake" \
 
 # FFmpeg writes its build-time prefix into pkg-config files. Make them
 # relocatable after packaging.
-sed -i 's|^prefix=.*|prefix=${pcfiledir}/../..|' "${PREFIX}/lib/pkgconfig/"*.pc
+sed -i -e 's|^prefix=.*|prefix=${pcfiledir}/../..|' \
+  -e 's|^libdir=.*|libdir=${prefix}/lib|' \
+  -e 's|^includedir=.*|includedir=${prefix}/include|' \
+  -e "s|-L${PREFIX}/lib|-L\${libdir}|g" \
+  "${PREFIX}/lib/pkgconfig/"*.pc
+# Static codec libraries linked into libavcodec are referenced by absolute
+# build-prefix paths if pkg-config emitted any; keep only -l flags.
+sed -i -e "s|${PREFIX}/lib/||g" "${PREFIX}/lib/pkgconfig/"*.pc
 find "${PREFIX}" -name '*.la' -delete

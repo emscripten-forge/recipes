@@ -27,7 +27,7 @@ if(NOT TARGET FFmpeg::avutil)
   set_target_properties(FFmpeg::avcodec PROPERTIES
     IMPORTED_LOCATION "${_FFMPEG_LIBRARY_DIR}/libavcodec.a"
     INTERFACE_INCLUDE_DIRECTORIES "${_FFMPEG_INCLUDE_DIR}"
-    INTERFACE_LINK_LIBRARIES "FFmpeg::swresample;FFmpeg::avutil"
+    INTERFACE_LINK_LIBRARIES "FFmpeg::swresample;FFmpeg::avutil;${_FFMPEG_LIBRARY_DIR}/libaom.a;${_FFMPEG_LIBRARY_DIR}/libx264.a;${_FFMPEG_LIBRARY_DIR}/libvpx.a;${_FFMPEG_LIBRARY_DIR}/libwebp.a;${_FFMPEG_LIBRARY_DIR}/libwebpmux.a;${_FFMPEG_LIBRARY_DIR}/libsharpyuv.a;${_FFMPEG_LIBRARY_DIR}/libopus.a;${_FFMPEG_LIBRARY_DIR}/libvorbisenc.a;${_FFMPEG_LIBRARY_DIR}/libvorbis.a;${_FFMPEG_LIBRARY_DIR}/libogg.a"
   )
 
   add_library(FFmpeg::avformat STATIC IMPORTED)
