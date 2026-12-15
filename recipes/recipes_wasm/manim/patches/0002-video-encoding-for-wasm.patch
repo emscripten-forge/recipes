@@ -1,0 +1,131 @@
+--- a/manim/_config/video_encoder.py
++++ b/manim/_config/video_encoder.py
+@@ -38,6 +38,7 @@
+ _DEFAULT_OPTIONS = {
+     "libx264": {"crf": "23"},
+     "libvpx-vp9": {"crf": "23"},
++    "libaom-av1": {"crf": "30", "cpu-used": "8"},
+     "qtrle": {},
+ }
+ 
+@@ -109,6 +110,15 @@
+     return resolved
+ 
+ 
++def _has_video_encoder(codec_name: str) -> bool:
++    """Return whether the linked FFmpeg build provides ``codec_name``."""
++    try:
++        codec = av.codec.Codec(codec_name, "w")
++    except Exception:
++        return False
++    return codec.type == "video"
++
++
+ def _default_profile(output: OutputSpec) -> tuple[str, str, str]:
+     extension = output.segment_extension
+     if extension is None:
+@@ -116,14 +126,19 @@
+ 
+     container_format = extension.removeprefix(".")
+     if extension == ".webm":
+-        return (
+-            container_format,
+-            "libvpx-vp9",
+-            "yuva420p" if output.transparent else "yuv420p",
++        # emscripten-wasm builds ship libaom instead of libvpx.
++        codec = "libvpx-vp9" if _has_video_encoder("libvpx-vp9") else "libaom-av1"
++        pixel_format = (
++            "yuva420p"
++            if output.transparent and codec == "libvpx-vp9"
++            else "yuv420p"
+         )
++        return container_format, codec, pixel_format
+     if output.transparent:
+         return container_format, "qtrle", "argb"
+-    return container_format, "libx264", "yuv420p"
++    # emscripten-wasm builds ship libaom instead of libx264.
++    codec = "libx264" if _has_video_encoder("libx264") else "libaom-av1"
++    return container_format, codec, "yuv420p"
+ 
+ 
+ def _validate_geometry(width: int, height: int) -> None:
+--- a/manim/scene/scene_file_writer.py
++++ b/manim/scene/scene_file_writer.py
+@@ -103,11 +103,16 @@
+         self._exception: BaseException | None = None
+         self._sealed = False
+         self._abort_requested = False
+-        self.thread = Thread(
+-            target=self._listen_and_write,
+-            name=f"partial-movie-encoder-{animation_index}",
+-        )
+-        self.thread.start()
++        # Emscripten-wasm builds have no threads; encode on the calling thread.
++        self.thread: Thread | None = None
++        try:
++            self.thread = Thread(
++                target=self._listen_and_write,
++                name=f"partial-movie-encoder-{animation_index}",
++            )
++            self.thread.start()
++        except RuntimeError:
++            self.thread = None
+ 
+     def _capture_exception(self, exception: BaseException) -> None:
+         if self._exception is None:
+@@ -153,13 +158,32 @@
+ 
+     def put(self, repeat: int, frame: RGBAPixelArray) -> None:
+         """Add a frame to the encoding queue."""
+-        self.queue.put((repeat, frame))
++        if self.thread is not None:
++            self.queue.put((repeat, frame))
++            return
++        if self._exception is not None:
++            return
++        try:
++            self.encoder.write_frame(frame, repeat=repeat)
++        except BaseException as exception:
++            self._capture_exception(exception)
+ 
+     def seal(self) -> None:
+         """Signal that no more frames will be added."""
+-        if not self._sealed:
+-            self._sealed = True
++        if self._sealed:
++            return
++        self._sealed = True
++        if self.thread is not None:
+             self.queue.put((-1, None))
++            return
++        if self._abort_requested or self._exception is not None:
++            self._abort_encoder()
++            return
++        try:
++            self.encoder.finish()
++        except BaseException as exception:
++            self._capture_exception(exception)
++            self._abort_encoder()
+ 
+     def abort(self) -> None:
+         """Signal that the segment must be discarded."""
+@@ -168,7 +192,8 @@
+ 
+     def join(self) -> None:
+         """Wait for encoding to finish and propagate worker failures."""
+-        self.thread.join()
++        if self.thread is not None:
++            self.thread.join()
+         if self._exception is not None:
+             raise self._exception
+         if not self._abort_requested:
+@@ -649,7 +674,8 @@
+             # statements must not orphan a worker blocked on its queue.
+             job.abort()
+             self._current_encode_job = None
+-            job.thread.join()
++            if job.thread is not None:
++                job.thread.join()
+             current_exception = job._exception
+             if current_exception is not None:
+                 logger.error(
