@@ -10,3 +10,7 @@ emconfigure ./configure \
 
 emmake make library -j8
 emmake make install
+
+# Remove symlinks
+rm -rf "${PREFIX}/include/CoCoA"
+mv ${PREFIX}/include/CoCoA-* ${PREFIX}/include/CoCoA
