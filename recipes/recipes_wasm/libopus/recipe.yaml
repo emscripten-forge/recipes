@@ -1,0 +1,56 @@
+context:
+  name: libopus
+  version: 1.6.1
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://downloads.xiph.org/releases/opus/opus-${{ version }}.tar.gz
+  sha256: 6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - make
+  - libtool
+  - pkg-config
+
+tests:
+- package_contents:
+    files:
+    - include/opus/opus.h
+    - include/opus/opus_defines.h
+    - include/opus/opus_multistream.h
+    - include/opus/opus_types.h
+    - lib/libopus.a
+    - lib/pkgconfig/opus.pc
+- script:
+  - build_tests.sh
+  files:
+    recipe:
+    - build_tests.sh
+    - tests/
+  requirements:
+    build:
+    - ${{ compiler('c') }}
+    - nodejs
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://opus-codec.org/
+  license: BSD-3-Clause
+  license_file: COPYING
+  summary: Audio codec for speech and music
+
+extra:
+  recipe-maintainers:
+  - alexisp

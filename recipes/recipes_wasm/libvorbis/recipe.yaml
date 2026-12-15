@@ -1,0 +1,64 @@
+context:
+  name: libvorbis
+  version: 1.3.7
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://downloads.xiph.org/releases/vorbis/${{ name }}-${{ version }}.tar.gz
+  sha256: 0e982409a9c3fc82ee06e08205b1355e5c6aa4c36bca58146ef399621b0ce5ab
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - make
+  - libtool
+  - pkg-config
+  - gnuconfig
+  host:
+  - libogg-static
+  run:
+  - libogg-static
+
+tests:
+- package_contents:
+    files:
+    - include/vorbis/codec.h
+    - include/vorbis/vorbisenc.h
+    - include/vorbis/vorbisfile.h
+    - lib/libvorbis.a
+    - lib/libvorbisenc.a
+    - lib/libvorbisfile.a
+    - lib/pkgconfig/vorbis.pc
+    - lib/pkgconfig/vorbisenc.pc
+    - lib/pkgconfig/vorbisfile.pc
+- script:
+  - build_tests.sh
+  files:
+    recipe:
+    - build_tests.sh
+    - tests/
+  requirements:
+    build:
+    - ${{ compiler('c') }}
+    - nodejs
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://xiph.org/vorbis/
+  license: BSD-3-Clause
+  license_file: COPYING
+  summary: Vorbis audio compression codec library
+
+extra:
+  recipe-maintainers:
+  - alexisp
