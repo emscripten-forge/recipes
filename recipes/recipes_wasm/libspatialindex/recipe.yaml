@@ -1,0 +1,81 @@
+context:
+  name: libspatialindex
+  version: 2.1.0
+
+source:
+  url: https://github.com/libspatialindex/libspatialindex/archive/${{ version }}.tar.gz
+  sha256: a04513cea04dd20ab2c9d153c14cc45692805ee496b30619103f7929f6fb81bf
+
+build:
+  number: 0
+
+outputs:
+- package:
+    name: libspatialindex
+    version: ${{ version }}
+  build:
+    script:
+      env:
+        BUILD_SHARED_LIBS: ON
+      file: build.sh
+  requirements:
+    build:
+    - cmake
+    - make
+    - ninja
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    run_exports:
+    - ${{ pin_subpackage('libspatialindex', upper_bound='x.x') }}
+  tests:
+  - package_contents:
+      files:
+      - include/spatialindex/SpatialIndex.h
+      - include/spatialindex/capi/sidx_api.h
+      - lib/libspatialindex.so
+      - lib/libspatialindex_c.so
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+- package:
+    name: libspatialindex-static
+    version: ${{ version }}
+  build:
+    script:
+      env:
+        BUILD_SHARED_LIBS: OFF
+      file: build.sh
+  requirements:
+    build:
+    - cmake
+    - make
+    - ninja
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+  tests:
+  - package_contents:
+      files:
+      - include/spatialindex/SpatialIndex.h
+      - lib/libspatialindex.a
+      - lib/libspatialindex_c.a
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+about:
+  homepage: https://libspatialindex.org
+  repository: https://github.com/libspatialindex/libspatialindex
+  license: MIT
+  license_family: MIT
+  license_file: COPYING
+  summary: C++ library for spatial indexing (R*-tree, MVR-tree, TPR-tree)
+  description: |
+    libspatialindex provides a general framework for developing spatial
+    indices (R*-tree, MVR-tree, TPR-tree). rtree wraps it via ctypes.
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
