@@ -1,0 +1,40 @@
+context:
+  name: egui
+  version: 0.38.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/emilk/egui/archive/refs/tags/${{ version }}.tar.gz
+  sha256: 3f08f590459f280657a9bbed2f612b55a080e1d7e1c92d9a307f53f74bbd1142
+  patches:
+  # https://github.com/emilk/egui/pull/8554 (offscreen canvas support)
+  - patches/offscreen-canvas.patch
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - rust-nightly
+  - ${{ compiler('c') }}
+
+tests:
+- package_contents:
+    files:
+    - share/egui/egui_demo_app.js
+    - share/egui/egui_demo_app_bg.wasm
+    - share/egui/offscreen.html
+    - share/egui/offscreen_host.js
+    - share/egui/offscreen_worker.js
+
+about:
+  homepage: https://www.egui.rs
+  repository: https://github.com/emilk/egui
+  summary: Immediate mode GUI in Rust; web demo built with eframe (wgpu) and offscreen canvas support
+  license: MIT OR Apache-2.0
+  license_file:
+  - LICENSE-MIT
+  - LICENSE-APACHE
