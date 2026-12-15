@@ -73,7 +73,7 @@ _OGP_PAGE_EXTRA_TAGS = {
         '<meta property="article:tag" content="wasm" />',
     ],
     "blog/posts/fun_with_forge": [
-        '<meta property="article:published_time" content="2026-12-14T00:00:00Z" />',
+        '<meta property="article:published_time" content="2026-12-16T00:00:00Z" />',
         '<meta property="article:author" content="Thorsten Beier" />',
         '<meta property="article:tag" content="python" />',
         '<meta property="article:tag" content="pyjs" />',

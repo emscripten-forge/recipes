@@ -1,4 +1,4 @@
-```{post} 2026-12-14
+```{post} 2026-12-16
 :author: derthorsten
 :category: python, pyjs
 :image: 1
