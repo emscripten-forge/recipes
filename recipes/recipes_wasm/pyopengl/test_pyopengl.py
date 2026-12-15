@@ -34,7 +34,7 @@ def webgl2_context():
     if pyjs.js.Reflect.has(pyjs.js.globalThis, "document"):
         canvas = pyjs.js.document.createElement("canvas")
     elif pyjs.js.Reflect.has(pyjs.js.globalThis, "OffscreenCanvas"):
-        canvas = pyjs.new(pyjs.js.OffscreenCanvas, 64, 64)
+        canvas = pyjs.js.OffscreenCanvas.new(64, 64)
     else:
         pytest.skip("no canvas")
     canvas.width = 64
