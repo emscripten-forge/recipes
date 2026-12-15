@@ -1,0 +1,51 @@
+context:
+  version: 0.5.0
+
+package:
+  name: xeus-haskell-ghc
+  version: ${{ version }}
+
+source:
+  url: https://github.com/jupyter-xeus/xeus-haskell/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: d67f1be71b87990688baac47c41f010b4b7e98c38a38e2d9920451a13813e85c
+
+build:
+  number: 0
+  skip: ${{ target_platform != "emscripten-wasm32" }}
+
+requirements:
+  build:
+  - ${{ compiler("cxx") }}
+  - ${{ compiler("c") }}
+  - cmake >=4.2
+  - ninja
+  - python >=3.11
+  host:
+  - nlohmann_json
+  - nlohmann_json-abi
+  - xeus >=7.0,<7.1
+  - xeus-lite-static >=6,<7
+  run:
+  - xeus-haskell-ghc-runtime ==${{ version }}
+
+tests:
+- package_contents:
+    files:
+    - bin/xhaskell-ghc.wasm
+    - bin/xhaskell-ghc.js
+    - share/jupyter/kernels/xhaskell-ghc/kernel.json
+    - share/licenses/xeus-haskell-ghc/licenses.toml
+- script: |
+    grep -Fq "${PREFIX}/bin/xhaskell-ghc" "${PREFIX}/share/jupyter/kernels/xhaskell-ghc/kernel.json"
+    test ! -e "$PREFIX/bin/xhaskell-mhs.wasm"
+    test -s "$PREFIX/share/xeus-haskell/ghc/rootfs.tar.zst"
+
+about:
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: GHC Wasm kernel for JupyterLite based on xeus
+  homepage: https://github.com/jupyter-xeus/xeus-haskell
+
+extra:
+  recipe-maintainers:
+  - tani

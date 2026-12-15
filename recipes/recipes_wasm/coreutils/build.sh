@@ -1,11 +1,10 @@
-export EMCC_CFLAGS="$EMCC_CFLAGS -Os"
+export EMCC_CFLAGS="$EMCC_CFLAGS -Oz"
 
 export CONFIG_CFLAGS="\
     -Wno-format-security \
     "
 
 export CONFIG_LDFLAGS="\
-    --minify=0 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
     -sEXPORTED_FUNCTIONS=_main,_raise \
