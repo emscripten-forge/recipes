@@ -328,7 +328,7 @@ else:
         pass
 ```
 
-With that, the same `main.py` runs on the desktop and in the browser. Our [demo](https://github.com/DerThorsten/pygame-web-demo) is a python that does what this post is about: it eats packages from emscripten-forge.
+With that, the same `main.py` runs on the desktop and in the browser. Our [demo](https://github.com/DerThorsten/pygame-web-demo) is a python that does what this post is about: it consumes packages from emscripten-forge.
 
 ```{raw} html
 <video class="fwf-video" autoplay loop muted playsinline
