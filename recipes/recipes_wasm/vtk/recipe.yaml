@@ -1,0 +1,157 @@
+context:
+  name: vtk
+  version: 9.7.2
+  major_minor: ${{ (version | split('.'))[0] }}.${{ (version | split('.'))[1] }}
+
+source:
+  url: https://github.com/Kitware/VTK/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 405ae669bb7d5f10e03a5b9e2c0ce5b0f0707ef94b514e07c50020d5908bfd57
+  patches:
+  - native-wrapping-tools.patch
+  - optional-vtkpython.patch
+  - trim-array-instantiations.patch
+  - no-threaded-callback-queue.patch
+  - no-threaded-tasks.patch
+
+build:
+  number: 0
+
+outputs:
+- package:
+    name: ${{ name }}-static
+    version: ${{ version }}
+  build:
+    script: build.sh
+  requirements:
+    build:
+    - ${{ compiler("c") }}
+    - ${{ compiler("cxx") }}
+    - cmake
+    - ninja
+    host:
+    - libbzip2-static
+    - liblzma-static
+    - zlib-static
+    - rapidjson
+    - libboost-headers
+    - libboost-static
+    run:
+    - ${{ pin_compatible('libbzip2-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('liblzma-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libboost-static', lower_bound='x.x', upper_bound='x.x') }}
+  tests:
+  - package_contents:
+      files:
+      - include/vtk-${{ major_minor }}/vtkVersion.h
+      - lib/libvtkCommonCore-${{ major_minor }}.a
+      - lib/libvtkCommonMath-${{ major_minor }}.a
+      - lib/libvtkFiltersCore-${{ major_minor }}.a
+      - lib/libvtkFiltersGeneral-${{ major_minor }}.a
+      - lib/libvtkFiltersGeometry-${{ major_minor }}.a
+      - lib/libvtkFiltersSources-${{ major_minor }}.a
+      - lib/libvtkFiltersModeling-${{ major_minor }}.a
+      - lib/libvtkRenderingCore-${{ major_minor }}.a
+      - lib/libvtkRenderingOpenGL2-${{ major_minor }}.a
+      - lib/libvtkRenderingUI-${{ major_minor }}.a
+      - lib/libvtkRenderingFreeType-${{ major_minor }}.a
+      - lib/libvtkRenderingAnnotation-${{ major_minor }}.a
+      - lib/libvtkInteractionStyle-${{ major_minor }}.a
+      - lib/libvtkInteractionWidgets-${{ major_minor }}.a
+      - lib/libvtkIOLegacy-${{ major_minor }}.a
+      - lib/libvtkIOXML-${{ major_minor }}.a
+      - lib/libvtkIOGeometry-${{ major_minor }}.a
+      - lib/libvtkIOImport-${{ major_minor }}.a
+      - lib/libvtkIOPLY-${{ major_minor }}.a
+      - lib/libvtkIOCityGML-${{ major_minor }}.a
+      - lib/libvtkRenderingVolumeOpenGL2-${{ major_minor }}.a
+      - lib/libvtkRenderingGridAxes-${{ major_minor }}.a
+      - lib/cmake/vtk-${{ major_minor }}/vtk-config.cmake
+  - script:
+    - bash build_tests.sh ${{ major_minor }}
+    requirements:
+      build:
+      - ${{ compiler("c") }}
+      - ${{ compiler("cxx") }}
+      - cmake
+      - ninja
+      - nodejs
+    files:
+      recipe:
+      - build_tests.sh
+      - tests/
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+- package:
+    name: vtk-python
+    version: ${{ version }}
+  build:
+    script: build_python.sh
+    files:
+      include:
+      - lib/libvtk*.so*
+      - lib/python*/site-packages/**
+      exclude:
+      - '**/__pycache__/**'
+      - '**/*.pyc'
+    python:
+      skip_pyc_compilation:
+      - '**/*.py'
+  requirements:
+    build:
+    - ${{ compiler("c") }}
+    - ${{ compiler("cxx") }}
+    - clang
+    - clangxx
+    - cross-python_${{ target_platform }}
+    - python
+    - cmake
+    - ninja
+    - nodejs
+    host:
+    - python-dev
+    - libbzip2-static
+    - liblzma-static
+    - zlib-static
+    - rapidjson
+    - libboost-headers
+    - libboost-static
+    run:
+    - python
+  tests:
+  - package_contents:
+      files:
+      - lib/python*/site-packages/vtk.py
+      - lib/python*/site-packages/vtkmodules/__init__.py
+      - lib/python*/site-packages/vtkmodules/vtkCommonCore*.so
+      - lib/python*/site-packages/vtkmodules/vtkFiltersSources*.so
+      - lib/python*/site-packages/vtkmodules/vtkIOXML*.so
+  - script: pytester
+    requirements:
+      build:
+      - pytester
+      run:
+      - pytester-run
+    files:
+      recipe:
+      - test_vtk_python.py
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+about:
+  license: BSD-3-Clause
+  license_family: BSD-3-Clause
+  license_file: Copyright.txt
+  summary: VTK is The Visualization Toolkit (VTK)
+  homepage: https://vtk.org/
+  repository: https://gitlab.kitware.com/vtk/vtk
+
+extra:
+  recipe-maintainers:
+  - DerThorsten
+  - Alex-PLACET

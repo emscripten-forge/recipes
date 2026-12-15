@@ -1,0 +1,102 @@
+--- a/Filters/HyperTree/vtkHyperTreeGridEvaluateCoarse.cxx
++++ b/Filters/HyperTree/vtkHyperTreeGridEvaluateCoarse.cxx
+@@ -83,8 +83,7 @@
+   vtkHyperTreeGrid::vtkHyperTreeGridIterator in;
+   output->InitializeTreeIterator(in);
+ 
+-  vtkThreadedTaskQueue<void, int> queue(
+-    [this, &output](int startIndex)
++  auto processTree = [this, &output](int startIndex)
+     {
+       vtkNew<vtkHyperTreeGridNonOrientedCursor> outCursor;
+       output->InitializeNonOrientedCursor(outCursor, startIndex);
+@@ -97,13 +96,17 @@
+       {
+         this->ProcessNode(outCursor);
+       }
+-    },
+-    true);
++    };
++#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
++  vtkThreadedTaskQueue<void, int> queue(processTree, true);
++#endif
+ 
+   while (in.GetNextTree(index))
+   {
+ // See https://gitlab.kitware.com/vtk/vtk/-/merge_requests/12383
+-#if VTK_ID_TYPE_IMPL != VTK_INT
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++    processTree(static_cast<int>(index));
++#elif VTK_ID_TYPE_IMPL != VTK_INT
+     queue.Push(static_cast<int>(index));
+ #else
+     queue.Push(std::move(index));
+@@ -115,7 +118,9 @@
+     }
+   }
+ 
++#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+   queue.Flush();
++#endif
+ 
+   return 1;
+ }
+--- a/Filters/HyperTree/vtkHyperTreeGridThreshold.cxx
++++ b/Filters/HyperTree/vtkHyperTreeGridThreshold.cxx
+@@ -288,16 +288,17 @@
+     vtkHyperTreeGrid::vtkHyperTreeGridIterator it;
+     output->InitializeTreeIterator(it);
+ 
+-    vtkThreadedTaskQueue<void, int> queue(
+-      [this, &output](int startIndex)
++    auto processTree = [this, &output](int startIndex)
+       {
+         vtkNew<vtkHyperTreeGridNonOrientedCursor> outCursor;
+         // Initialize new grid cursor at root of current input tree
+         output->InitializeNonOrientedCursor(outCursor, startIndex);
+         // Limit depth recursively
+         this->RecursivelyProcessTreeWithCreateNewMask(outCursor);
+-      },
+-      true);
++      };
++#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
++    vtkThreadedTaskQueue<void, int> queue(processTree, true);
++#endif
+ 
+     while (it.GetNextTree(outIndex))
+     {
+@@ -306,7 +307,9 @@
+         break;
+       }
+ 
+-#if VTK_ID_TYPE_IMPL != VTK_INT
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++      processTree(static_cast<int>(outIndex));
++#elif VTK_ID_TYPE_IMPL != VTK_INT
+       queue.Push(static_cast<int>(outIndex));
+ #else
+       // if cast becomes no-op, convert outIndex from lvalue to rvalue
+@@ -315,7 +318,9 @@
+ #endif
+     }
+ 
++#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+     queue.Flush();
++#endif
+   }
+   else if (this->MemoryStrategy == CopyStructureAndIndexArrays ||
+     this->MemoryStrategy == DeepThreshold)
+--- a/Rendering/UI/vtkWebAssemblyRenderWindowInteractor.cxx
++++ b/Rendering/UI/vtkWebAssemblyRenderWindowInteractor.cxx
+@@ -294,7 +294,11 @@
+     // already registered.
+     return;
+   }
++#ifdef __EMSCRIPTEN_PTHREADS__
+   internals.EventProcessingThread = pthread_self();
++#else
++  internals.EventProcessingThread = emscripten_main_runtime_thread_id();
++#endif
+ 
+   const char* canvas = this->CanvasSelector;
+   if (this->InstallHTMLResizeObserver)

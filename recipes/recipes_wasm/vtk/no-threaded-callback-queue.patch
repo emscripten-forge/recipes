@@ -1,0 +1,15 @@
+--- a/Common/Core/CMakeLists.txt
++++ b/Common/Core/CMakeLists.txt
+@@ -520,6 +520,12 @@
+   vtkThreadedCallbackQueue.txx
+   ${vtk_smp_templates})
+ 
++# This class starts std::threads unconditionally and cannot work without pthreads.
++if (EMSCRIPTEN AND NOT VTK_WEBASSEMBLY_THREADS)
++  list(REMOVE_ITEM classes vtkThreadedCallbackQueue)
++  list(REMOVE_ITEM templates vtkThreadedCallbackQueue.txx)
++endif ()
++
+ set(private_templates
+   vtkAffineImplicitBackend.txx
+   vtkDataArrayPrivate.txx)

@@ -1,0 +1,74 @@
+--- a/Common/Core/CMakeLists.txt
++++ b/Common/Core/CMakeLists.txt
+@@ -218,10 +218,8 @@
+     vtkCompositeArrayInstantiate
+     vtkConstantArrayInstantiate
+     vtkIndexedArrayInstantiate
+-    vtkScaledSOADataArrayTemplateInstantiate
+     vtkStridedArrayInstantiate
+     vtkSOADataArrayTemplateInstantiate
+-    vtkStdFunctionArrayInstantiate
+     vtkStructuredPointArrayInstantiate)
+ 
+   # see comments in vtkGenericDataArray.h for explanation
+@@ -379,10 +377,8 @@
+   vtkConstantArray
+   vtkDenseArray
+   vtkIndexedArray
+-  vtkScaledSOADataArrayTemplate
+   vtkSOADataArrayTemplate
+   vtkSparseArray
+-  vtkStdFunctionArray
+   vtkStridedArray
+   vtkStructuredPointArray
+   vtkThreadedTaskQueue
+--- a/Common/Core/vtkGenericDataArrayValueRangeInstantiate.cxx.inc.in
++++ b/Common/Core/vtkGenericDataArrayValueRangeInstantiate.cxx.inc.in
+@@ -10,8 +10,6 @@
+ #include "vtkAOSDataArrayTemplate.h"
+ #define VTK_SOA_DATA_ARRAY_TEMPLATE_INSTANTIATING
+ #include "vtkSOADataArrayTemplate.h"
+-#define VTK_SCALED_SOA_DATA_ARRAY_TEMPLATE_INSTANTIATING
+-#include "vtkScaledSOADataArrayTemplate.h"
+ #define VTK_AFFINE_ARRAY_INSTANTIATING
+ #include "vtkAffineArray.h"
+ #define VTK_COMPOSITE_ARRAY_INSTANTIATING
+@@ -20,8 +18,6 @@
+ #include "vtkConstantArray.h"
+ #define VTK_INDEXED_ARRAY_INSTANTIATING
+ #include "vtkIndexedArray.h"
+-#define VTK_STD_FUNCTION_ARRAY_INSTANTIATING
+-#include "vtkStdFunctionArray.h"
+ #define VTK_STRIDED_ARRAY_INSTANTIATING
+ #include "vtkStridedArray.h"
+ #define VTK_STRUCTURED_POINT_ARRAY_INSTANTIATING
+@@ -30,11 +26,9 @@
+ 
+ VTK_AOS_DATA_ARRAY_TEMPLATE_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+ VTK_SOA_DATA_ARRAY_TEMPLATE_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+-VTK_SCALED_SOA_DATA_ARRAY_TEMPLATE_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+ VTK_AFFINE_ARRAY_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+ VTK_COMPOSITE_ARRAY_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+ VTK_CONSTANT_ARRAY_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+ VTK_INDEXED_ARRAY_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+-VTK_STD_FUNCTION_ARRAY_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+ VTK_STRIDED_ARRAY_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+ VTK_STRUCTURED_POINT_ARRAY_INSTANTIATE_VALUERANGE(@INSTANTIATION_VALUE_TYPE@)
+--- a/Common/Core/vtkTypeArrays.cmake
++++ b/Common/Core/vtkTypeArrays.cmake
+@@ -55,15 +55,6 @@
+   endforeach ()
+ endforeach ()
+ 
+-# VTK_DEPRECATED_IN_9_7_0 to be removed later
+-foreach (array_prefix IN ITEMS ScaledSOA StdFunction)
+-  foreach (type IN LISTS vtk_fixed_size_numeric_types)
+-    vtk_fixed_size_type_to_without_prefix("${type}" "vtk" without_vtk_prefix)
+-    set(deprecation "VTK_DEPRECATED_IN_9_7_0(\"Use vtk${array_prefix}Type${without_vtk_prefix}Array instead\")")
+-    _generate_array_specialization("${array_prefix}" "${without_vtk_prefix}" "${type}" "${deprecation}")
+-  endforeach ()
+-endforeach ()
+-
+ foreach (array_prefix IN ITEMS Affine Composite Constant Indexed SOA Strided StructuredPoint)
+   foreach (type IN LISTS vtk_fixed_size_numeric_types)
+     vtk_fixed_size_type_to_without_prefix("${type}" "vtk" without_vtk_prefix)
