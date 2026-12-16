@@ -1,0 +1,71 @@
+context:
+  name: bcbio-gff
+  version: 0.7.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+- url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  sha256: d1dc3294147b95baced6033f6386a0fed45c43767ef02d1223df5ef497e9cca6
+  patches:
+  - patches/0001-remove-distribute-bootstrap.patch
+
+build:
+  number: 0
+  script: build.sh
+
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - python
+  - cross-python_${{ target_platform }}
+  - ${{ compiler('c') }}
+  - pip
+  host:
+  - python-dev
+  - pip
+  - setuptools >=77.0
+  - wheel
+  run:
+  - python
+  - biopython
+  - six
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_bcbio_gff.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+about:
+  homepage: https://github.com/chapmanb/bcbb/tree/master/gff
+  repository: https://github.com/chapmanb/bcbb
+  license: LicenseRef-Biopython
+  license_file: LICENSE
+  summary: Read and write Generic Feature Format (GFF) with Biopython integration
+  description: |
+    bcbio-gff reads and writes Generic Feature Format (GFF) files with
+    Biopython integration.
+
+extra:
+  recipe-maintainers:
+  - MRYingLee

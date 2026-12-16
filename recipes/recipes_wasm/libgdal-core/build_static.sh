@@ -18,9 +18,8 @@ cd build && emcmake cmake .. \
 -DCMAKE_BUILD_TYPE=Release \
 -DBUILD_SHARED_LIBS=False \
 -DBUILD_APPS=OFF \
--DCMAKE_C_FLAGS="-fPIC -Wno-deprecated-declarations -Wno-single-bit-bitfield-constant-conversion" \
--DCMAKE_CXX_FLAGS="-fPIC  -Wno-deprecated-declarations -Wno-single-bit-bitfield-constant-conversion" \
--DCMAKE_SHARED_LINKER_FLAGS="-sWASM_BIGINT" \
+-DCMAKE_C_FLAGS="${CFLAGS} -fPIC -Wno-deprecated-declarations -Wno-single-bit-bitfield-constant-conversion" \
+-DCMAKE_CXX_FLAGS="${CXXFLAGS} -fPIC -Wno-deprecated-declarations -Wno-single-bit-bitfield-constant-conversion" \
 -DGDAL_USE_EXTERNAL_LIBS=OFF \
 -DGDAL_USE_INTERNAL_LIBS=OFF \
 -DGDAL_USE_CPL_MULTIPROC_PTHREAD=OFF \

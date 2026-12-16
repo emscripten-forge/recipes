@@ -9,7 +9,7 @@ cp -v "$BUILD_PREFIX"/share/lfortran/lib/*.mod "$PREFIX/lib/"
 # Create build directory
 mkdir -p build
 
-emcmake cmake -S . -B build \
+emcmake cmake ${CMAKE_ARGS} -S . -B build \
     -DCMAKE_BUILD_TYPE=Release \
     -DLFORTRAN_BUILD_ALL=no \
     -DWITH_LLVM=yes \
