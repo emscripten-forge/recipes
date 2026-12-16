@@ -1,0 +1,17 @@
+diff --git a/src/lib/geogram/basic/process_unix.cpp b/src/lib/geogram/basic/process_unix.cpp
+index 55d3374..28fda93 100644
+--- a/src/lib/geogram/basic/process_unix.cpp
++++ b/src/lib/geogram/basic/process_unix.cpp
+@@ -101,7 +101,11 @@
+ #include <emscripten/threading.h>
+ #endif
+ 
+-#ifndef GEO_TBB
++// Without -pthread, Emscripten reports a single core and the pthread
++// manager is never used: fall back to the monothread manager so that no
++// pthread symbols end up in the library.
++#if !defined(GEO_TBB) && \
++    !(defined(GEO_OS_EMSCRIPTEN) && !defined(__EMSCRIPTEN_PTHREADS__))
+ #define GEO_USE_PTHREAD_MANAGER
+ #endif
+ 
