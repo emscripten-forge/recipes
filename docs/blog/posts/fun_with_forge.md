@@ -37,7 +37,7 @@ This post is about Python **outside** of JupyterLite: in a plain web page, in a 
 
 ## Meet pyjs
 
-To run Python in a browser, two things are needed: a Python interpreter compiled to WebAssembly, and a bridge between Python and JavaScript, so that Python code can reach the DOM, `fetch`, a canvas, and JavaScript can call Python.
+To run Python in a browser, two things are needed: a Python interpreter compiled to WebAssembly and a bridge between Python and JavaScript. This bridge is called [pyjs](some link) and it enables Python code to reach the DOM, `fetch`, and create a canvas. It can also be used to call Python directly from JavaScript.
 
 [Pyodide](https://pyodide.org) is the best known project doing this, and it comes with its own distribution of packages. [pyjs](https://github.com/emscripten-forge/pyjs) is the same idea for the emscripten-forge cosmos:
 
