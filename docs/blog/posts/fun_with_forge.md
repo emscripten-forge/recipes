@@ -170,7 +170,7 @@ The lock file lists the exact package URLs for each architecture. The browser do
 
 In both cases installed packages are kept in the browser's Cache Storage, together with Python's bytecode. A second visit does not download them again, and imports do not compile the sources again.
 
-## Python draws: a canvas
+## Drawing on a canvas from Python
 
 With the Python-JavaScript FFI, everything a page can do is available from Python. Here Python draws on a `<canvas>` of this post:
 
