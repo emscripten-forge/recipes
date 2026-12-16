@@ -15,7 +15,7 @@ Hello and welcome to a new episode of *Fun with Forge*!
 
 Most people meet emscripten-forge through [JupyterLite](https://jupyterlite.readthedocs.io/) or [notebook.link](https://notebook.link): a notebook opens in the browser, and the kernel and its packages come from our channel. These are excellent use cases, but they are not the only ones. Emscripten-forge is a conda channel of packages built for WebAssembly, and nothing in it is tied to notebooks.
 
-This post is about Python **outside** of JupyterLite: in a plain web page, in a web worker, in a game, in a reinforcement learning demo that uses pytorch. Most of the examples below can be started right here in the post.
+This post is about Python **outside** of JupyterLite: in a plain web page, in a web worker, in a game, in a reinforcement learning demo that uses [pytorch](https://pytorch.org/). Most of the examples below can be started right here in the post.
 
 ```{raw} html
 <style>
@@ -37,9 +37,9 @@ This post is about Python **outside** of JupyterLite: in a plain web page, in a 
 
 ## Meet pyjs
 
-To run Python in a browser, two things are needed: a Python interpreter compiled to WebAssembly and a bridge between Python and JavaScript. This bridge is called [pyjs](some link) and it enables Python code to reach the DOM, `fetch`, and create a canvas. It can also be used to call Python directly from JavaScript.
+To run Python in a browser, two things are needed: a Python interpreter compiled to WebAssembly and a bridge between Python and JavaScript. This bridge is called [pyjs](https://github.com/emscripten-forge/pyjs) and it enables Python code to reach the DOM, `fetch`, and create a canvas. It can also be used to call Python directly from JavaScript.
 
-[Pyodide](https://pyodide.org) is the best known project doing this, and it comes with its own distribution of packages. [pyjs](https://github.com/emscripten-forge/pyjs) is the same idea for the emscripten-forge cosmos:
+[Pyodide](https://pyodide.org) is the best known project doing this, and it comes with its own distribution of packages. pyjs is the same idea for the emscripten-forge cosmos:
 
 - CPython 3.14 from emscripten-forge, with the standard library
 - a Python ↔ JavaScript bridge whose API follows [PEP 818](https://peps.python.org/pep-0818/) and Pyodide's, so code written for Pyodide's FFI runs unchanged
@@ -50,7 +50,9 @@ To run Python in a browser, two things are needed: a Python interpreter compiled
 pyjs is also what runs under the hood of the Python kernel in JupyterLite, [xeus-python](https://github.com/jupyter-xeus/xeus-python). However, in the following demos we use pyjs directly.
 
 ## pyjs in a web page
+
 There are two ways to add pyjs to a website: via a CDN, or via npm.
+
 ### From a CDN
 
 pyjs is one npm package, [`@derthorsten/pyjs`](https://www.npmjs.com/package/@derthorsten/pyjs) (eventually it will move to the `@emscripten-forge` scope). It contains the runtime, Python and its standard library, and can be imported straight from [jsDelivr](https://www.jsdelivr.com/). This is a complete page, with no install and no build step:
@@ -120,13 +122,22 @@ Two high-level approaches are the following:
 
 ### Dynamically: solved in the browser
 
-You can pass conda MatchSpecs (e.g. `"numpy"`, `"scipy >=1.15"`) and they will be solved against the channels and installed at runtime. The solver is [mambajs](https://github.com/emscripten-forge/mambajs), loaded only when it is needed:
+You can pass conda [MatchSpecs](https://docs.conda.io/projects/conda-build/en/stable/resources/package-spec.html#package-match-specifications) (e.g. `"numpy"`, `"scipy >=1.15"`) and they will be solved against the channels and installed at runtime. The solver is [mambajs](https://github.com/emscripten-forge/mambajs), loaded only when it is needed:
 
 ```js
 const pyjs = await initializePyjsRuntime({ packages: ["numpy"] });
 
 // later, e.g. when the user asks for it
 await pyjs.installPackages(["scipy >=1.15"]);
+```
+
+By default the channels are emscripten-forge and, for pure Python packages, conda-forge. Other channels can be given with the `channels` option; the first one has the highest priority:
+
+```js
+const pyjs = await initializePyjsRuntime({
+  packages: ["numpy"],
+  channels: ["https://repo.prefix.dev/emscripten-forge/6x", "conda-forge"], // the default
+});
 ```
 
 This is the flexible way: a REPL or a playground cannot know in advance what its users will import. The next example installs numpy this way before it runs:
