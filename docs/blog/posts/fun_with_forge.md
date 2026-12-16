@@ -11,7 +11,7 @@
 :class: banner dark-light
 ```
 
-Hello, and welcome to a new episode of *Fun with Forge*.
+Hello and welcome to a new episode of *Fun with Forge*!
 
 Most people meet emscripten-forge through [JupyterLite](https://jupyterlite.readthedocs.io/) or [notebook.link](https://notebook.link): a notebook opens in the browser, and the kernel and its packages come from our channel. These are excellent use cases, but they are not the only ones. Emscripten-forge is a conda channel of packages built for WebAssembly, and nothing in it is tied to notebooks.
 
