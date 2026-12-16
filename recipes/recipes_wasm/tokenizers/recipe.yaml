@@ -1,0 +1,70 @@
+context:
+  name: tokenizers
+  version: 0.23.3
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/tokenizers-${{ version }}.tar.gz
+  sha256: cded33237c77caeef62944d32aa9a7ef42bdce2b3497e18d137e072a8c4be438
+  patches:
+  - patches/wasm-no-threads.patch
+
+build:
+  number: 0
+  script: build.sh
+  files:
+    exclude:
+    - '**/*.pyi'
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cross-python_${{ target_platform }}
+  - rust-nightly
+  - maturin
+  - pip
+  host:
+  - python-dev
+  run:
+  - python
+  - huggingface_hub >=0.16.4,<3.0
+
+tests:
+- script: pytester
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+  files:
+    recipe:
+    - test_tokenizers.py
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/huggingface/tokenizers
+  repository: https://github.com/huggingface/tokenizers
+  license: Apache-2.0
+  license_file: tokenizers/LICENSE
+  summary: Fast state-of-the-art tokenizers optimized for research and production
+  description: |
+    Python bindings of the Hugging Face tokenizers Rust library. Parallelism
+    is disabled by default on emscripten (no threads); set
+    TOKENIZERS_PARALLELISM=true only in a threaded runtime.
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
