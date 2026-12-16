@@ -1,8 +1,8 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 64bd431..b97f714 100644
+index 64bd431..6584472 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -3,16 +3,25 @@ name = "pyegui"
+@@ -3,16 +3,24 @@ name = "pyegui"
  version = "0.5.0"
  edition = "2021"
  
@@ -29,35 +29,33 @@ index 64bd431..b97f714 100644
 +egui = { version = "0.31.1", default-features = false, features = ["default_fonts"] }
 +egui_glow = { version = "0.31.1", default-features = false }
 +glow = "0.16"
-+egui_extras = { version = "0.31.1", default-features = false, features = ["datepicker", "image"] }
-+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
++egui_extras = { version = "0.31.1", default-features = false, features = ["datepicker"] }
 +serde_json = "1"
 diff --git a/src/emscripten.rs b/src/emscripten.rs
 new file mode 100644
-index 0000000..611cb6a
+index 0000000..a322ca6
 --- /dev/null
 +++ b/src/emscripten.rs
-@@ -0,0 +1,584 @@
-+//! Browser backend for `target_os = "emscripten"`: egui rendered with `egui_glow`
-+//! on a WebGL2 context that canvas-host attaches to the xeus-python kernel worker.
+@@ -0,0 +1,411 @@
++//! Browser backend for `target_os = "emscripten"`: egui drawn with `egui_glow` on the
++//! WebGL2 context of a canvas-host canvas attached to the xeus-python kernel worker.
 +//!
-+//! `run_native()` returns once the canvas is attached, so the cell finishes.
-+//! The browser then transfers the OffscreenCanvas to the worker. Frames are
-+//! driven from Python through `pyjs` scheduling (`_emscripten_tick`), so the
-+//! update function runs inside the kernel's asyncio loop instead of
-+//! re-entering it from a raw animation-frame callback.
++//! `run_native()` attaches the canvas and returns, so the cell finishes; only then does
++//! the browser hand the OffscreenCanvas to the worker. Frames run from the kernel's
++//! event loop through `pyjs`: calling Python from a raw animation-frame callback would
++//! re-enter that loop.
 +
++use std::cell::{Cell, RefCell};
 +use std::ffi::{c_char, c_int, c_void, CStr, CString};
-+use std::sync::Mutex;
-+use std::sync::Arc;
++use std::fmt::Display;
++use std::sync::{Arc, LazyLock};
++use std::time::{Duration, Instant};
 +
-+use pyo3::exceptions::{PyOSError, PyRuntimeError};
++use pyo3::exceptions::PyRuntimeError;
 +use pyo3::prelude::*;
 +use pyo3::types::PyDict;
 +
-+// ---------------------------------------------------------------------------
-+// canvas-host C ABI (0.3.0) and Emscripten WebGL2
-+
++/// `canvas_host_worker_config` from canvas_host.h.
 +#[repr(C)]
 +struct WorkerConfig {
 +    width: c_int,
@@ -69,105 +67,41 @@ index 0000000..611cb6a
 +    hidden: c_int,
 +}
 +
-+/// The canvas-host C ABI, resolved from the kernel's main module at run time.
-+///
-+/// Linking the symbols directly would stop `pyegui` from importing in kernels
-+/// that do not include canvas-host; only `run_native` needs them.
-+struct HostApi {
-+    worker_config_default: unsafe extern "C" fn() -> WorkerConfig,
-+    attach_worker: unsafe extern "C" fn(*const WorkerConfig) -> *mut c_void,
-+    destroy: unsafe extern "C" fn(*mut c_void),
-+    last_error: unsafe extern "C" fn() -> *const c_char,
-+    error: unsafe extern "C" fn(*mut c_void) -> *const c_char,
-+    ready: unsafe extern "C" fn(*mut c_void) -> c_int,
-+    has_error: unsafe extern "C" fn(*mut c_void) -> c_int,
-+    pixel_width: unsafe extern "C" fn(*mut c_void) -> c_int,
-+    pixel_height: unsafe extern "C" fn(*mut c_void) -> c_int,
-+    device_pixel_ratio: unsafe extern "C" fn(*mut c_void) -> f64,
-+    start_events: unsafe extern "C" fn(*mut c_void) -> c_int,
-+    poll_event: unsafe extern "C" fn(*mut c_void, *mut c_char, usize) -> c_int,
-+    create_webgl2_context: unsafe extern "C" fn(
-+        *mut c_void,
-+        c_int,
-+        c_int,
-+        c_int,
-+        c_int,
-+        c_int,
-+    ) -> c_int,
-+    destroy_webgl2_context: unsafe extern "C" fn(*mut c_void, c_int),
-+}
-+
-+unsafe impl Send for HostApi {}
-+unsafe impl Sync for HostApi {}
-+
-+impl HostApi {
-+    fn load() -> Option<&'static HostApi> {
-+        use std::sync::LazyLock;
-+        static API: LazyLock<Option<HostApi>> = LazyLock::new(|| {
-+            let symbol = |name: &str| -> Option<*const c_void> {
-+                let name = std::ffi::CString::new(name).ok()?;
-+                let ptr = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
-+                (!ptr.is_null()).then_some(ptr)
-+            };
-+            let required = [
-+                "canvas_host_worker_config_default",
-+                "canvas_host_attach_worker",
-+                "canvas_host_destroy",
-+                "canvas_host_last_error",
-+                "canvas_host_error",
-+                "canvas_host_ready",
-+                "canvas_host_has_error",
-+                "canvas_host_pixel_width",
-+                "canvas_host_pixel_height",
-+                "canvas_host_device_pixel_ratio",
-+                "canvas_host_start_events",
-+                "canvas_host_poll_event",
-+                "canvas_host_create_webgl2_context",
-+                "canvas_host_destroy_webgl2_context",
-+            ];
-+            let ptrs: Vec<*const c_void> = required.iter().map(|name| symbol(name)).collect::<Option<Vec<_>>>()?;
-+            unsafe {
-+                Some(HostApi {
-+                    worker_config_default: std::mem::transmute(ptrs[0]),
-+                    attach_worker: std::mem::transmute(ptrs[1]),
-+                    destroy: std::mem::transmute(ptrs[2]),
-+                    last_error: std::mem::transmute(ptrs[3]),
-+                    error: std::mem::transmute(ptrs[4]),
-+                    ready: std::mem::transmute(ptrs[5]),
-+                    has_error: std::mem::transmute(ptrs[6]),
-+                    pixel_width: std::mem::transmute(ptrs[7]),
-+                    pixel_height: std::mem::transmute(ptrs[8]),
-+                    device_pixel_ratio: std::mem::transmute(ptrs[9]),
-+                    start_events: std::mem::transmute(ptrs[10]),
-+                    poll_event: std::mem::transmute(ptrs[11]),
-+                    create_webgl2_context: std::mem::transmute(ptrs[12]),
-+                    destroy_webgl2_context: std::mem::transmute(ptrs[13]),
-+                })
-+            }
-+        });
-+        API.as_ref()
-+    }
-+}
-+
-+fn host() -> Option<&'static HostApi> {
-+    HostApi::load()
-+}
-+
-+#[link(wasm_import_module = "env")]
++// Provided by the kernel. A kernel without canvas-host still imports pyegui: Emscripten
++// binds a missing function to a stub that fails only when called, and `run_native`
++// checks for canvas-host before calling any of them.
 +extern "C" {
++    fn canvas_host_worker_config_default() -> WorkerConfig;
++    fn canvas_host_attach_worker(config: *const WorkerConfig) -> *mut c_void;
++    fn canvas_host_destroy(canvas: *mut c_void);
++    fn canvas_host_last_error() -> *const c_char;
++    fn canvas_host_error(canvas: *mut c_void) -> *const c_char;
++    fn canvas_host_ready(canvas: *mut c_void) -> c_int;
++    fn canvas_host_has_error(canvas: *mut c_void) -> c_int;
++    fn canvas_host_pixel_width(canvas: *mut c_void) -> c_int;
++    fn canvas_host_pixel_height(canvas: *mut c_void) -> c_int;
++    fn canvas_host_device_pixel_ratio(canvas: *mut c_void) -> f64;
++    fn canvas_host_start_events(canvas: *mut c_void) -> c_int;
++    fn canvas_host_poll_event(canvas: *mut c_void, buffer: *mut c_char, size: usize) -> c_int;
++    fn canvas_host_create_webgl2_context(
++        canvas: *mut c_void,
++        alpha: c_int,
++        depth: c_int,
++        stencil: c_int,
++        antialias: c_int,
++        preserve_drawing_buffer: c_int,
++    ) -> c_int;
++    fn canvas_host_destroy_webgl2_context(canvas: *mut c_void, handle: c_int);
++    fn emscripten_webgl_get_proc_address(name: *const c_char) -> *const c_void;
 +    fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
 +}
 +
-+fn host_error() -> String {
-+    host()
-+        .map(|h| unsafe { CStr::from_ptr((h.last_error)()) }.to_string_lossy().into_owned())
-+        .unwrap_or_else(|| "canvas-host is not available".to_owned())
++fn c_text(text: *const c_char) -> String {
++    unsafe { CStr::from_ptr(text) }.to_string_lossy().into_owned()
 +}
 +
-+fn canvas_error(canvas: *mut c_void) -> String {
-+    host()
-+        .map(|h| unsafe { CStr::from_ptr((h.error)(canvas)) }.to_string_lossy().into_owned())
-+        .unwrap_or_else(|| "canvas-host is not available".to_owned())
++fn error(message: impl Display) -> PyErr {
++    PyRuntimeError::new_err(format!("pyegui: {message}"))
 +}
 +
 +// ---------------------------------------------------------------------------
@@ -188,41 +122,18 @@ index 0000000..611cb6a
 +    }
 +}
 +
-+/// The text typed by a key press, from `KeyboardEvent.key` (e.g. `X`).
-+/// `None` for the names of keys that type no text.
-+fn text_from_key(key: &str) -> Option<String> {
-+    if key.starts_with('F') && key.len() > 1 {
-+        return None;
-+    }
-+    let is_control_key = matches!(
-+        key,
-+        "Alt" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "ArrowUp" | "Backspace"
-+            | "BrowserBack" | "BrowserFavorites" | "BrowserForward" | "BrowserHome"
-+            | "BrowserRefresh" | "BrowserSearch" | "BrowserStop" | "CapsLock" | "ContextMenu"
-+            | "Control" | "Delete" | "End" | "Enter" | "Esc" | "Escape" | "GroupNext" | "Help"
-+            | "Home" | "Insert" | "Meta" | "NumLock" | "PageDown" | "PageUp" | "Pause"
-+            | "ScrollLock" | "Shift" | "Tab" | "Compose" | "Dead" | "Process"
-+            | "Unidentified"
-+    );
-+    if is_control_key {
-+        return None;
-+    }
-+    Some(key.to_owned())
-+}
-+
 +/// Translate one canvas-host event line into egui events.
 +/// `zoom` converts canvas-host CSS pixels to egui points.
 +fn apply_event(raw: &mut egui::RawInput, event: &str, zoom: f32) {
 +    let Ok(event) = serde_json::from_str::<serde_json::Value>(event) else {
 +        return;
 +    };
-+    let zoom = zoom.max(1e-3);
 +    let x = event["x"].as_f64().unwrap_or(0.0) as f32 / zoom;
 +    let y = event["y"].as_f64().unwrap_or(0.0) as f32 / zoom;
 +    let mods = modifiers(&event);
 +
 +    match event["type"].as_str().unwrap_or_default() {
-+        "pointerdown" | "pointerup" => {
++        kind @ ("pointerdown" | "pointerup") => {
 +            let button = match event["button"].as_i64().unwrap_or(0) {
 +                0 => egui::PointerButton::Primary,
 +                1 => egui::PointerButton::Middle,
@@ -236,7 +147,7 @@ index 0000000..611cb6a
 +            raw.events.push(egui::Event::PointerButton {
 +                pos,
 +                button,
-+                pressed: event["type"].as_str() == Some("pointerdown"),
++                pressed: kind == "pointerdown",
 +                modifiers: mods,
 +            });
 +        }
@@ -260,10 +171,11 @@ index 0000000..611cb6a
 +        kind @ ("keydown" | "keyup") => {
 +            let pressed = kind == "keydown";
 +            let key = event["key"].as_str().unwrap_or_default();
-+            if pressed && !mods.ctrl && !mods.command {
-+                if let Some(text) = text_from_key(key) {
-+                    raw.events.push(egui::Event::Text(text));
-+                }
++            // `key` is the typed text, or a key name such as "Shift", "AltGraph" or "F1".
++            // ponytail: names are longer than one character; so is the text of a key that
++            // types several characters at once (rare layouts), which then types nothing.
++            if pressed && !mods.ctrl && !mods.command && key.chars().count() == 1 {
++                raw.events.push(egui::Event::Text(key.to_owned()));
 +            }
 +            let logical = egui::Key::from_name(key);
 +            let physical = egui::Key::from_name(event["code"].as_str().unwrap_or_default());
@@ -289,402 +201,275 @@ index 0000000..611cb6a
 +    }
 +}
 +
-+/// The UI stack that the helper functions (`heading`, `label`, ...) push their
-+/// `egui::Ui` pointers into. It must outlive `run_native` on the browser path.
-+static mut UI_STACK: Vec<*mut egui::Ui> = Vec::new();
++// ---------------------------------------------------------------------------
++// The app
 +
-+/// The kernel worker is single-threaded; the mutex only guards reentrancy.
-+struct SendPtr(*mut c_void);
-+unsafe impl Send for SendPtr {}
++/// A canvas-host canvas. Dropping it stops the canvas and closes its channels.
++struct Canvas(*mut c_void);
 +
-+struct Pending {
-+    canvas: SendPtr,
-+    update_func: Py<PyAny>,
++impl Drop for Canvas {
++    fn drop(&mut self) {
++        unsafe { canvas_host_destroy(self.0) };
++    }
 +}
 +
-+// ---------------------------------------------------------------------------
-+// One running app: egui + egui_glow on the attached canvas.
++enum App {
++    /// Attached; the browser has not handed the canvas to the worker yet.
++    Pending { canvas: Canvas, update_func: Py<PyAny> },
++    Running(CanvasApp),
++}
++
++thread_local! {
++    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
++    /// Counts `run_native` calls, so the frame loop of a replaced app stops.
++    static GENERATION: Cell<u64> = const { Cell::new(0) };
++}
++
++/// The stack pyegui's widget functions push their `egui::Ui` onto. It must outlive
++/// `run_native`, which here returns before the first frame.
++static mut UI_STACK: Vec<*mut egui::Ui> = Vec::new();
++
++static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 +
 +struct CanvasApp {
-+    canvas: SendPtr,
++    canvas: Canvas,
 +    gl_context: c_int,
 +    egui: egui::Context,
 +    painter: egui_glow::Painter,
 +    update_func: Py<PyAny>,
-+    /// Last backing-store size we told egui about, in pixels.
-+    pixel_size: (u32, u32),
++    /// Backing-store size of the last frame, in pixels.
++    size: (c_int, c_int),
++    /// When egui wants the next frame; `None` waits for input.
++    next_frame: Option<Instant>,
 +}
 +
 +impl CanvasApp {
-+    fn new(
-+        canvas: SendPtr,
-+        gl_context: c_int,
-+        update_func: Py<PyAny>,
-+    ) -> Result<Self, String> {
-+        let gl = load_gl().ok_or_else(|| "could not load WebGL2 entry points".to_owned())?;
-+        let egui = egui::Context::default();
-+        egui_extras::install_image_loaders(&egui);
-+        let painter = egui_glow::Painter::new(Arc::new(gl), "", None, true)
-+            .map_err(|err| format!("egui_glow: {err}"))?;
++    fn new(canvas: Canvas, update_func: Py<PyAny>) -> Result<Self, String> {
++        let gl_context = unsafe { canvas_host_create_webgl2_context(canvas.0, 1, 1, 1, 0, 1) };
++        if gl_context == 0 {
++            return Err(c_text(unsafe { canvas_host_error(canvas.0) }));
++        }
++        unsafe { canvas_host_start_events(canvas.0) };
++        let gl = unsafe {
++            glow::Context::from_loader_function_cstr(|name| {
++                emscripten_webgl_get_proc_address(name.as_ptr())
++            })
++        };
++        let painter = egui_glow::Painter::new(Arc::new(gl), "", None, true).map_err(|err| {
++            unsafe { canvas_host_destroy_webgl2_context(canvas.0, gl_context) };
++            format!("egui_glow: {err}")
++        })?;
 +        Ok(Self {
 +            canvas,
 +            gl_context,
-+            egui,
++            egui: egui::Context::default(),
 +            painter,
 +            update_func,
-+            pixel_size: (0, 0),
++            size: (0, 0),
++            next_frame: None,
 +        })
 +    }
 +
-+    fn frame(&mut self) -> bool {
-+        let Some(host) = host() else { return false };
-+        let width = unsafe { (host.pixel_width)(self.canvas.0) }.max(0) as u32;
-+        let height = unsafe { (host.pixel_height)(self.canvas.0) }.max(0) as u32;
-+        if width == 0 || height == 0 {
-+            return true;
++    /// Poll input and, when something changed, run the update function and paint.
++    fn frame(&mut self) {
++        let canvas = self.canvas.0;
++        let size = unsafe { (canvas_host_pixel_width(canvas), canvas_host_pixel_height(canvas)) };
++        if size.0 <= 0 || size.1 <= 0 {
++            return;
 +        }
-+        let pixels_per_point = unsafe { (host.device_pixel_ratio)(self.canvas.0) } as f32;
-+        if (width, height) != self.pixel_size {
-+            self.pixel_size = (width, height);
-+            self.egui.set_pixels_per_point(pixels_per_point.max(1.0));
-+        }
-+        let ppp = self.egui.pixels_per_point().max(1e-3);
-+        let screen = egui::vec2(width as f32 / ppp, height as f32 / ppp);
-+
++        // egui draws at its zoom factor times the native ratio given in `raw`.
++        let native = unsafe { canvas_host_device_pixel_ratio(canvas) } as f32;
++        let zoom = self.egui.zoom_factor();
 +        let mut raw = egui::RawInput {
-+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, screen)),
-+            time: Some(now_seconds()),
++            screen_rect: Some(egui::Rect::from_min_size(
++                egui::Pos2::ZERO,
++                egui::vec2(size.0 as f32, size.1 as f32) / (native * zoom),
++            )),
++            time: Some(START.elapsed().as_secs_f64()),
 +            ..Default::default()
 +        };
 +        raw.viewports
 +            .entry(egui::ViewportId::ROOT)
 +            .or_default()
-+            .native_pixels_per_point = Some(pixels_per_point);
++            .native_pixels_per_point = Some(native);
 +
 +        let mut buffer = [0u8; 4096];
-+        loop {
-+            let count = unsafe {
-+                (host.poll_event)(self.canvas.0, buffer.as_mut_ptr().cast::<c_char>(), buffer.len())
-+            };
-+            if count != 1 {
-+                break;
-+            }
-+            let end = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
-+            if let Ok(line) = std::str::from_utf8(&buffer[..end]) {
-+                apply_event(&mut raw, line, self.egui.zoom_factor());
++        while unsafe { canvas_host_poll_event(canvas, buffer.as_mut_ptr().cast(), buffer.len()) } == 1 {
++            if let Ok(line) = CStr::from_bytes_until_nul(&buffer) {
++                apply_event(&mut raw, &line.to_string_lossy(), zoom);
 +            }
 +        }
 +
-+        let full_output = self.egui.run(raw, |ctx| {
-+            let ctx_r = crate::Context(ctx.clone());
-+            unsafe {
-+                egui::CentralPanel::default().show(ctx, |ui| {
-+                    let ui_stack = crate::UI.as_mut().expect(crate::UI_PTR_NULL_ERR);
-+                    ui_stack.push(&raw mut *ui);
-+                    Python::attach(|py| {
-+                        if let Err(err) = self.update_func.bind(py).call1((ctx_r,)) {
-+                            err.print(py);
-+                        }
-+                    });
-+                    ui_stack.pop().expect(crate::UI_STACK_ERR);
-+                });
-+            }
-+        });
++        // Like eframe: run the update function only for input, a resize, or a frame
++        // egui asked for (animations, `request_repaint`).
++        let requested = self.next_frame.is_some_and(|at| Instant::now() >= at);
++        if raw.events.is_empty() && size == self.size && !requested {
++            return;
++        }
++        self.size = size;
 +
-+        let clipped = self
-+            .egui
-+            .tessellate(full_output.shapes, full_output.pixels_per_point);
-+        self.painter.clear(
-+            [width, height],
-+            egui::Rgba::from_rgba_premultiplied(0.0, 0.0, 0.0, 0.0).to_array(),
-+        );
++        let update_func = &self.update_func;
++        let output = self.egui.run(raw, |ctx| {
++            egui::CentralPanel::default().show(ctx, |ui| unsafe {
++                let stack = crate::UI.as_mut().expect(crate::UI_PTR_NULL_ERR);
++                stack.push(&raw mut *ui);
++                Python::attach(|py| {
++                    if let Err(err) = update_func.bind(py).call1((crate::Context(ctx.clone()),)) {
++                        err.print(py);
++                    }
++                });
++                stack.pop().expect(crate::UI_STACK_ERR);
++            });
++        });
++        let delay = output
++            .viewport_output
++            .get(&egui::ViewportId::ROOT)
++            .map_or(Duration::MAX, |viewport| viewport.repaint_delay);
++        self.next_frame = Instant::now().checked_add(delay);
++
++        let size = [size.0 as u32, size.1 as u32];
++        let clipped = self.egui.tessellate(output.shapes, output.pixels_per_point);
++        self.painter.clear(size, [0.0; 4]);
 +        self.painter.paint_and_update_textures(
-+            [width, height],
-+            full_output.pixels_per_point,
++            size,
++            output.pixels_per_point,
 +            &clipped,
-+            &full_output.textures_delta,
++            &output.textures_delta,
 +        );
-+        true
 +    }
 +}
 +
 +impl Drop for CanvasApp {
 +    fn drop(&mut self) {
 +        self.painter.destroy();
-+        if let Some(h) = host() {
-+            unsafe { (h.destroy_webgl2_context)(self.canvas.0, self.gl_context) };
-+        }
++        unsafe { canvas_host_destroy_webgl2_context(self.canvas.0, self.gl_context) };
 +    }
-+}
-+
-+fn load_gl() -> Option<glow::Context> {
-+    // The GL proc-address table is exported by kernels built with WebGL2 and
-+    // GL_ENABLE_GET_PROC_ADDRESS; resolve it at run time like canvas-host.
-+    let name = std::ffi::CString::new("emscripten_webgl_get_proc_address").ok()?;
-+    let get_proc: unsafe extern "C" fn(*const c_char) -> *mut c_void = unsafe {
-+        let ptr = dlsym(std::ptr::null_mut(), name.as_ptr());
-+        if ptr.is_null() {
-+            return None;
-+        }
-+        std::mem::transmute(ptr)
-+    };
-+    unsafe {
-+        Some(glow::Context::from_loader_function_cstr(|symbol| {
-+            get_proc(symbol.as_ptr()) as *const c_void
-+        }))
-+    }
-+}
-+
-+static START: std::sync::LazyLock<std::time::Instant> =
-+    std::sync::LazyLock::new(std::time::Instant::now);
-+
-+fn now_seconds() -> f64 {
-+    START.elapsed().as_secs_f64()
 +}
 +
 +// ---------------------------------------------------------------------------
-+// Frame loop: driven from Python through pyjs scheduling, so the update
-+// function runs inside the kernel's asyncio loop rather than re-entering it
-+// from a raw JS animation-frame callback.
++// Frame loop
 +
-+struct AppState {
-+    pending: Option<Pending>,
-+    running: Option<CanvasApp>,
-+}
-+
-+static STATE: Mutex<Option<AppState>> = Mutex::new(None);
-+
-+/// One frame: create the app once the browser has transferred the canvas,
-+/// then poll events and paint. Returns false when the app stopped or failed.
-+pub(crate) fn tick() -> bool {
-+    match std::panic::catch_unwind(tick_inner) {
-+        Ok(result) => result,
-+        Err(payload) => {
-+            let message = payload
-+                .downcast_ref::<&str>()
-+                .map(|s| (*s).to_owned())
-+                .or_else(|| payload.downcast_ref::<String>().cloned())
-+                .unwrap_or_else(|| "unknown panic".to_owned());
-+            eprintln!("pyegui: panic in frame: {message}");
-+            false
-+        }
++/// One animation frame for the app of the `generation`-th `run_native` call. Returns
++/// false, or raises, to end that call's frame loop.
++#[pyfunction]
++#[pyo3(name = "_emscripten_tick")]
++pub(crate) fn tick(generation: u64) -> PyResult<bool> {
++    if generation != GENERATION.get() {
++        return Ok(false); // a later run_native replaced this app
 +    }
-+}
-+
-+fn tick_inner() -> bool {
-+    let Some(host) = host() else { return false };
-+    let mut guard = match STATE.lock() {
-+        Ok(guard) => guard,
-+        Err(poisoned) => poisoned.into_inner(),
-+    };
-+    let Some(state) = guard.as_mut() else {
-+        return false;
-+    };
-+    if let Some(pending) = state.pending.take() {
-+        let canvas = pending.canvas.0;
-+        if unsafe { (host.has_error)(canvas) } != 0 {
-+            eprintln!("pyegui: canvas error: {}", canvas_error(canvas));
-+            unsafe { (host.destroy)(canvas) };
-+            return false;
-+        }
-+        // The browser transfers the OffscreenCanvas to the worker only after the
-+        // cell that attached it has returned.
-+        if unsafe { (host.ready)(canvas) } == 0 {
-+            state.pending = Some(pending);
-+            return true;
-+        }
-+        let gl_context = unsafe { (host.create_webgl2_context)(canvas, 1, 1, 1, 0, 1) };
-+        if gl_context == 0 {
-+            eprintln!("pyegui: WebGL2 context failed: {}", canvas_error(canvas));
-+            unsafe { (host.destroy)(canvas) };
-+            return false;
-+        }
-+        unsafe { (host.start_events)(canvas) };
-+        match CanvasApp::new(pending.canvas, gl_context, pending.update_func) {
-+            Ok(app) => state.running = Some(app),
-+            Err(message) => {
-+                eprintln!("pyegui: {message}");
-+                unsafe { (host.destroy)(canvas) };
-+                return false;
++    APP.with_borrow_mut(|slot| {
++        let mut app = match slot.take() {
++            None => return Ok(false),
++            Some(App::Running(app)) => app,
++            Some(App::Pending { canvas, update_func }) => {
++                if unsafe { canvas_host_has_error(canvas.0) } != 0 {
++                    return Err(error(c_text(unsafe { canvas_host_error(canvas.0) })));
++                }
++                // The browser hands the canvas over only after the attaching cell returned.
++                if unsafe { canvas_host_ready(canvas.0) } == 0 {
++                    *slot = Some(App::Pending { canvas, update_func });
++                    return Ok(true);
++                }
++                CanvasApp::new(canvas, update_func).map_err(error)?
 +            }
-+        }
-+    }
-+    let Some(app) = state.running.as_mut() else {
-+        return false;
-+    };
-+    if app.frame() {
-+        true
-+    } else {
-+        state.running = None;
-+        false
-+    }
++        };
++        app.frame();
++        *slot = Some(App::Running(app));
++        Ok(true)
++    })
 +}
 +
-+/// Attach a notebook canvas. The cell returns right away, the browser
-+/// transfers the OffscreenCanvas to the worker, and `tick()` starts painting.
++/// The frame loop. It runs from Python so that each frame is a task on the kernel's
++/// event loop.
++const FRAME_LOOP: &CStr = cr#"
++import traceback
++
++import pyjs
++from pyegui import _emscripten_tick
++
++def frame(*_):
++    try:
++        more = _emscripten_tick(generation)
++    except BaseException:  # PyO3 raises Rust panics as PanicException, a BaseException
++        traceback.print_exc()
++        return
++    if more:
++        schedule()
++
++def schedule():
++    callback = pyjs.create_once_callable(frame)
++    if pyjs.js.requestAnimationFrame:
++        pyjs.js.requestAnimationFrame(callback)
++    else:
++        pyjs.js.setTimeout(callback, 16)
++
++schedule()
++"#;
++
++/// `run_native` in the browser: attach a canvas to the cell output and return. The
++/// frame loop starts painting once the browser has handed the canvas to the worker.
 +pub(crate) fn run_native(
-+    py: Python<'_>,
 +    app_name: &str,
 +    update_func: Bound<'_, PyAny>,
 +    kwargs: Option<&Bound<'_, PyDict>>,
 +) -> PyResult<()> {
-+    let _lock = crate::APP_MUTEX
-+        .try_lock()
-+        .map_err(|_| PyRuntimeError::new_err(crate::APP_MUTEX_ERR))?;
-+
-+    let mut width: c_int = 900;
-+    let mut height: c_int = 600;
++    let py = update_func.py();
++    if unsafe { dlsym(std::ptr::null_mut(), c"canvas_host_attach_worker".as_ptr()) }.is_null() {
++        return Err(error(
++            "this kernel has no canvas-host; use a JupyterLite kernel with canvas-host and WebGL2",
++        ));
++    }
++    let mut config = unsafe { canvas_host_worker_config_default() };
 +    if let Some(kwargs) = kwargs {
-+        if let Some(value) = kwargs
-+            .get_item("inner_width")?
-+            .and_then(|v| v.extract::<c_int>().ok())
-+        {
-+            width = value;
++        if let Some(width) = kwargs.get_item("inner_width")? {
++            config.width = width.extract()?;
 +        }
-+        if let Some(value) = kwargs
-+            .get_item("inner_height")?
-+            .and_then(|v| v.extract::<c_int>().ok())
-+        {
-+            height = value;
++        if let Some(height) = kwargs.get_item("inner_height")? {
++            config.height = height.extract()?;
 +        }
 +    }
-+
-+    let Some(host) = host() else {
-+        return Err(PyRuntimeError::new_err(
-+            "pyegui: this kernel does not include canvas-host; \
-+             use a JupyterLite kernel with canvas-host linked into its main module",
-+        ));
-+    };
-+
-+    let name = CString::new(app_name).map_err(|_| PyOSError::new_err("invalid app name"))?;
-+    let mut config = unsafe { (host.worker_config_default)() };
-+    config.width = width.max(1);
-+    config.height = height.max(1);
-+    config.hidpi = 1;
-+    config.canvas_id = std::ptr::null();
-+    config.global_name = std::ptr::null();
-+    config.status_text = name.as_ptr();
-+    config.hidden = 0;
-+
-+    let canvas = unsafe { (host.attach_worker)(&config) };
++    let app_name = CString::new(app_name)?;
++    config.status_text = app_name.as_ptr();
++    let canvas = unsafe { canvas_host_attach_worker(&config) };
 +    if canvas.is_null() {
-+        return Err(PyRuntimeError::new_err(format!(
-+            "pyegui: could not attach a canvas: {}",
-+            host_error()
-+        )));
++        return Err(error(c_text(unsafe { canvas_host_last_error() })));
 +    }
 +
-+    // Point `UI` at a static stack so it stays alive across frames.
-+    unsafe {
-+        crate::UI = &raw mut UI_STACK;
-+    }
++    unsafe { crate::UI = &raw mut UI_STACK };
++    // Re-running a cell replaces the app; dropping the old one stops its canvas.
++    APP.replace(Some(App::Pending {
++        canvas: Canvas(canvas),
++        update_func: update_func.unbind(),
++    }));
++    let generation = GENERATION.get() + 1;
++    GENERATION.set(generation);
 +
-+    let mut guard = STATE
-+        .lock()
-+        .map_err(|_| PyRuntimeError::new_err("pyegui: canvas state is poisoned"))?;
-+    if guard.is_some() {
-+        drop(guard);
-+        unsafe { (host.destroy)(canvas) };
-+        return Err(PyRuntimeError::new_err(
-+            "pyegui: an app is already running in this kernel; restart the kernel to start another",
-+        ));
-+    }
-+    *guard = Some(AppState {
-+        pending: Some(Pending {
-+            canvas: SendPtr(canvas),
-+            update_func: update_func.unbind(),
-+        }),
-+        running: None,
-+    });
-+    drop(guard);
-+
-+    // Keep the loop and later frames on the kernel's asyncio loop.
-+    let driver = r#"
-+import pyjs
-+_tick = __import__('pyegui')._emscripten_tick
-+def _pyegui_frame(*_):
-+    try:
-+        more = bool(_tick())
-+    except Exception:
-+        import traceback; traceback.print_exc()
-+        return
-+    if more:
-+        _pyegui_schedule(_pyegui_frame)
-+def _pyegui_schedule(cb):
-+    once = pyjs.create_once_callable(cb)
-+    if pyjs.js.requestAnimationFrame:
-+        pyjs.js.requestAnimationFrame(once)
-+    else:
-+        pyjs.js.setTimeout(once, 16)
-+pyjs.js.setTimeout(pyjs.create_once_callable(lambda *_: _pyegui_schedule(_pyegui_frame)), 16)
-+"#;
-+    let driver = std::ffi::CString::new(driver).map_err(|_| PyOSError::new_err("invalid driver"))?;
-+    py.run(driver.as_c_str(), None, None)?;
-+    Ok(())
++    let globals = PyDict::new(py);
++    globals.set_item("generation", generation)?;
++    py.run(FRAME_LOOP, Some(&globals), None)
 +}
 diff --git a/src/lib.rs b/src/lib.rs
-index 309bd07..6557709 100644
+index 309bd07..6035423 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -1,29 +1,38 @@
+@@ -1,8 +1,16 @@
  #![allow(static_mut_refs)]
++// The browser build leaves the desktop-only code paths unused.
++#![cfg_attr(target_os = "emscripten", allow(dead_code, unused_imports))]
  
  use chrono::NaiveDate;
 +#[cfg(not(target_os = "emscripten"))]
  use eframe::egui::{FontData, FontDefinitions, FontFamily};
 +#[cfg(not(target_os = "emscripten"))]
  use eframe::{self, egui};
--use egui_extras;
 +#[cfg(target_os = "emscripten")]
 +use egui::{FontData, FontDefinitions, FontFamily};
 +#[cfg(target_os = "emscripten")]
 +mod emscripten;
-+
-+#[cfg(not(target_os = "emscripten"))]
+ use egui_extras;
  use log::debug;
  use pyo3::prelude::*;
--use pyo3::{
--    exceptions::{PyOSError, PyRuntimeError},
--    types::{PyAny, PyBool, PyDict, PyInt, PyString},
--};
-+use pyo3::exceptions::PyRuntimeError;
-+#[cfg(not(target_os = "emscripten"))]
-+use pyo3::exceptions::PyOSError;
-+use pyo3::types::{PyAny, PyDict, PyInt, PyString};
-+#[cfg(not(target_os = "emscripten"))]
-+use pyo3::types::PyBool;
- use std::sync::{Arc, Mutex};
- use std::{fs, ptr};
- use std::time::Duration;
- 
- // state
- 
--static mut UI: *mut Vec<*mut egui::Ui> = ptr::null_mut();
--static mut APP_MUTEX: Mutex<()> = Mutex::new(());
-+pub(crate) static mut UI: *mut Vec<*mut egui::Ui> = ptr::null_mut();
-+pub(crate) static APP_MUTEX: Mutex<()> = Mutex::new(());
- 
- // messages
- 
--static APP_MUTEX_ERR: &'static str = "run_simple_native has been called on a separate thread";
--static UI_PTR_NULL_ERR: &'static str = "UI ptr is null. This is likely to be a problem with pyegui";
--static UI_STACK_ERR: &'static str = "UI stack is empty. This is likely to be a problem with pyegui";
-+pub(crate) static APP_MUTEX_ERR: &'static str = "run_simple_native has been called on a separate thread";
-+pub(crate) static UI_PTR_NULL_ERR: &'static str = "UI ptr is null. This is likely to be a problem with pyegui";
-+pub(crate) static UI_STACK_ERR: &'static str = "UI stack is empty. This is likely to be a problem with pyegui";
- static UI_CALL_OUTSIDE_UPDATE_FUNC: &'static str = "UI functions should be called only within update_fun and on the same thread. update_fun should only be called by run_simple_native";
- 
- // classes
-@@ -152,7 +161,7 @@ impl From<&Align> for egui::Align {
- ///
- ///     run_native("My app", update_func)
- #[pyclass]
--struct Context(egui::Context);
-+pub(crate) struct Context(pub(crate) egui::Context);
- 
- #[pymethods]
- impl Context {
-@@ -955,10 +964,12 @@ impl Group {
+@@ -955,10 +963,12 @@ impl Group {
  
  // Start function
  
@@ -697,15 +482,16 @@ index 309bd07..6557709 100644
  impl eframe::App for PyeguiApp<'_> {
      fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
          let ctx_r = Context(ctx.clone());
-@@ -1041,7 +1052,13 @@ unsafe fn run_native(
+@@ -1041,7 +1051,14 @@ unsafe fn run_native(
      update_func: Bound<'_, PyAny>,
      kwargs: Option<&Bound<'_, PyDict>>,
  ) -> PyResult<()> {
 -    pyo3_log::init();
-+    let _ = pyo3_log::init();
++    // A second run in the same kernel must not panic on the installed logger.
++    let _ = pyo3_log::try_init();
 +    #[cfg(target_os = "emscripten")]
 +    {
-+        return emscripten::run_native(pyo3::Python::assume_attached(), app_name, update_func, kwargs);
++        return emscripten::run_native(app_name, update_func, kwargs);
 +    }
 +    #[cfg(not(target_os = "emscripten"))]
 +    {
@@ -720,26 +506,13 @@ index 309bd07..6557709 100644
  }
  
  // helpers
-@@ -2388,6 +2406,12 @@ unsafe fn contains_pointer() -> PyResult<bool> {
-     Ok(ui.ui_contains_pointer())
- }
- 
-+#[cfg(target_os = "emscripten")]
-+#[pyfunction]
-+fn _emscripten_tick() -> bool {
-+    emscripten::tick()
-+}
-+
- #[pymodule]
- mod pyegui {
-     #[pymodule_export]
-@@ -2418,6 +2442,9 @@ mod pyegui {
+@@ -2418,6 +2436,9 @@ mod pyegui {
      use super::Pos2;
      #[pymodule_export]
      use super::Align;
 +    #[cfg(target_os = "emscripten")]
 +    #[pymodule_export]
-+    use super::_emscripten_tick;
++    use super::emscripten::tick;
  
      #[pymodule_export]
      use super::run_native;
