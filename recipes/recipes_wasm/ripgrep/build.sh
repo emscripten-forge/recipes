@@ -1,11 +1,11 @@
 export RUSTFLAGS="\
-    -C link-arg=--minify=0 \
     -C link-arg=-sALLOW_MEMORY_GROWTH=1 \
     -C link-arg=-sEXIT_RUNTIME=1 \
     -C link-arg=-sEXPORTED_FUNCTIONS=_main,_raise \
-    -C link-arg=-sEXPORTED_RUNTIME_METHODS=FS,ENV,TTY \
+    -C link-arg=-sEXPORTED_RUNTIME_METHODS=FS,ENV,PROXYFS,TTY \
     -C link-arg=-sFORCE_FILESYSTEM=1 \
     -C link-arg=-sMODULARIZE=1 \
+    -C link-arg=-lproxyfs.js \
     "
 
 # Let the pcre2-sys build script use pkg-config when cross-compiling, so that
@@ -18,7 +18,7 @@ export GIT_CEILING_DIRECTORIES=$(dirname $SRC_DIR)
 
 # CARGO_BUILD_TARGET is set by the rust-nightly activation script.
 # Optimise for size rather than speed.
-cargo build --profile release-lto --features pcre2 --config 'profile.release-lto.opt-level="s"'
+cargo build --profile release-lto --features pcre2 --config 'profile.release-lto.opt-level="z"'
 
 mkdir -p $PREFIX/bin
 # cargo does not copy rg.wasm to the top-level output directory for wasm64.
