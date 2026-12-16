@@ -1,8 +1,6 @@
-export CONFIG_CFLAGS="\
-    -Os \
-    "
+export EMCC_CFLAGS="${EMCC_CFLAGS} -Oz"
+
 export CONFIG_LDFLAGS="\
-    -Os \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
     -sEXPORTED_FUNCTIONS=_main,_raise \
@@ -21,7 +19,6 @@ emconfigure ./configure \
     --disable-docs \
     --enable-static \
     --with-oniguruma=builtin \
-    CFLAGS="$CFLAGS $CONFIG_CFLAGS" \
     LDFLAGS="$LDFLAGS $CONFIG_LDFLAGS" \
     PTHREAD_CFLAGS=" " \
     PTHREAD_LIBS=" "
