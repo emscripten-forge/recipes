@@ -245,7 +245,7 @@ or <a href="https://derthorsten.github.io/pyb2d3/sandbox/?sample=Granular%2FHour
 
 ### praylib: raylib
 
-[praylib](https://github.com/DerThorsten/praylib) are Python bindings for [raylib](https://www.raylib.com) 6 (with raygui, raymath and rlgl) that run natively and in the browser. A simple example could be:
+[praylib](https://github.com/DerThorsten/praylib) are Python bindings for [raylib](https://www.raylib.com) v6 (with raygui, raymath and rlgl) that run natively and in the browser. A simple example could be:
 
 ```python
 import praylib as pr
