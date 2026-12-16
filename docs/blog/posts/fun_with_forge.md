@@ -199,7 +199,7 @@ for i in range(400):
 <canvas id="fwf-canvas" width="640" height="300"></canvas>
 ```
 
-For more than a few shapes, calling JavaScript for every one of them is not the way. The pyjs runtime comes with SDL3 and WebGL2, so libraries that draw with OpenGL work as they do on the desktop. The following examples all utilize OpenGL in the browser.
+For more than a few shapes, calling JavaScript for every one of them does not scale well. Thus the pyjs runtime comes with SDL3 and WebGL2, so libraries that draw with OpenGL work as they do on the desktop. The following examples all utilize OpenGL in the browser.
 
 ## Built with pyjs
 
