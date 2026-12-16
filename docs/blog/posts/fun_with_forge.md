@@ -166,7 +166,7 @@ import lock from "./pyjs-lock.json" with { type: "json" };
 const pyjs = await initializePyjsRuntime({ urls: lock.wasm32 });
 ```
 
-The lock file lists the exact package URLs for each architecture. The browser downloads exactly these, and no solver runs there.
+The lock file lists the exact package URLs for each architecture. The browser downloads exactly these, and no solver is needed to run in the browser.
 
 In both cases installed packages are kept in the browser's Cache Storage, together with Python's bytecode. A second visit does not download them again, and imports do not compile the sources again.
 
