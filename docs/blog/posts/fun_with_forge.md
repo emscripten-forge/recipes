@@ -120,7 +120,7 @@ Two high-level approaches are the following:
 
 ### Dynamically: solved in the browser
 
-Give conda specs, and they are solved against the channels and installed at runtime. The solver is [mambajs](https://github.com/emscripten-forge/mambajs), loaded only when it is needed:
+You can pass conda MatchSpecs (e.g. `"numpy"`, `"scipy >=1.15"`) and they will be solved against the channels and installed at runtime. The solver is [mambajs](https://github.com/emscripten-forge/mambajs), loaded only when it is needed:
 
 ```js
 const pyjs = await initializePyjsRuntime({ packages: ["numpy"] });
