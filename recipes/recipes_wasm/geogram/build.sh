@@ -1,11 +1,10 @@
 #!/bin/bash
 set -e
 
-# nanobind and the cross target python, as in pyb2d3
+# nanobind and the cross target python; the compiler activation in
+# CMAKE_ARGS makes the extension a proper shared library (side module)
 NANOBIND_CMAKE_DIR=$(python -m nanobind --cmake_dir)
 CMAKE_ARGS="${CMAKE_ARGS} -Dnanobind_DIR=${NANOBIND_CMAKE_DIR}"
-# build the extension as an emscripten side module
-CMAKE_ARGS="${CMAKE_ARGS} -DCMAKE_PROJECT_INCLUDE=${RECIPE_DIR}/overwriteProp.cmake"
 CMAKE_ARGS="${CMAKE_ARGS} -DPython_EXECUTABLE=${PYTHON}"
 CMAKE_ARGS="${CMAKE_ARGS} -DPython_INCLUDE_DIR=${PREFIX}/include/python${PY_VER}"
 CMAKE_ARGS="${CMAKE_ARGS} -DPython_LIBRARY=${PREFIX}/lib/libpython${PY_VER}.a"
@@ -14,4 +13,6 @@ CMAKE_ARGS="${CMAKE_ARGS} -DGEOGRAM_LIBRARY=${PREFIX}/lib/libgeogram.so"
 CMAKE_ARGS="${CMAKE_ARGS} -DGEOGRAM_INCLUDE_DIR=${PREFIX}/include/geogram1"
 export CMAKE_ARGS
 
-${PYTHON} -m pip install . --prefix="$PREFIX" --no-deps --no-build-isolation -vv
+# install.strip=false: stripping removes the dylink.0 section, and the
+# extension would no longer load as a side module
+${PYTHON} -m pip install . --prefix="$PREFIX" --no-deps --no-build-isolation -Cinstall.strip=false -vv
