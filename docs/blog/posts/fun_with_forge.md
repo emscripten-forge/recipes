@@ -154,7 +154,7 @@ print("largest singular value:", np.linalg.norm(a, 2))
 
 ### Statically: solved when the page is built
 
-Solving needs the repodata of the channels, several MB on every visit, and the solver itself. A page with a fixed set of packages can solve once, at build time:
+Solving an environment needs the repodata of the channels, which can be several MB on every visit, in addition to the solver itself. For a page with a fixed set of packages, the environment can be solved once at build time:
 
 ```bash
 npx @derthorsten/pyjs lock numpy pandas -o pyjs-lock.json
