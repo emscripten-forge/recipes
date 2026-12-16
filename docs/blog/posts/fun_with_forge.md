@@ -421,7 +421,7 @@ You do not have to train first. webgym comes with pretrained networks, and each 
 
 ## pyjs-pack: from a directory to a web page
 
-The demos above have something in common: they are a directory with a `main.py`, and a static web page was made from it. The tool for this is [pyjs-pack](https://github.com/DerThorsten/pyjs-pack). The options live in the `pyproject.toml` of the project. This is all of it for the Kivy kitchen sink demo:
+The demos above have something in common: they are a directory with a `main.py`, and a static web page was made from it. The tool for this is [pyjs-pack](https://github.com/DerThorsten/pyjs-pack). The options live in the `pyproject.toml` of the project. This is all that is needed for the Kivy kitchen sink demo:
 
 ```toml
 [tool.pyjs-pack]
