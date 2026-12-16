@@ -3,6 +3,8 @@ set -euxo pipefail
 
 # eframe's web backend relies on wasm-bindgen, which targets wasm32-unknown-unknown
 # (not wasm32-unknown-emscripten), so the output is a standalone web bundle.
+# Use the environment's rust-nightly rather than the toolchain pinned by upstream
+rm -f rust-toolchain rust-toolchain.toml
 rustup target add wasm32-unknown-unknown
 
 # Must match the wasm-bindgen version in Cargo.lock (see scripts/setup_web.sh).
