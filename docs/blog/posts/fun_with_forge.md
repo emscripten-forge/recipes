@@ -440,7 +440,7 @@ pyjs-pack serve --open       # http://localhost:8000
 What it does:
 
 - **Solves at build time**: the dependencies are solved together with Python and pyjs, and pinned in the page. This is the static way from above, done for you.
-- **Repacks the packages**: without tests, headers and other things a page does not need. Python is 1.8 MB instead of 8 MB.
+- **Repacks the packages**: without tests, headers and other things a page does not need.
 - **Ships the app directory**: with its data files, images and sounds. It is the working directory in the browser, so usually the same code runs on the desktop.
 - **Writes static files only**: the result works on GitHub Pages or any other static hosting. A workflow for GitHub Pages is in its README.
 
