@@ -387,7 +387,7 @@ Everything runs on your machine, there is no server behind it:
 or <a href="https://derthorsten.github.io/webgym/" target="_blank" rel="noopener">open it in a new tab</a> (recommended: it likes space).</p>
 ```
 
-You do not have to train first. webgym comes with pretrained networks, and each link below opens it with that world and loads the network. The agent then acts live in your browser: grab it, throw toys at it, or press *Train* to go on learning from there.
+You do not have to train first. webgym comes with pretrained networks, and each link below opens it with that world and loads the network. The agent then acts live in your browser. Test it: try grabbing it, throwing toys at it, or press *Train* to go on learning from there.
 
 ```{raw} html
 <div class="fwf-grid">
