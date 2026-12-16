@@ -47,7 +47,7 @@ To run Python in a browser, two things are needed: a Python interpreter compiled
 - asyncio: `await` JavaScript promises from Python, and Python coroutines from JavaScript
 - every package of [emscripten-forge](https://prefix.dev/channels/@emscripten-forge/6x) can be installed at runtime, with a real conda solver running in the browser
 
-It is also what runs below the Python kernel of JupyterLite, [xeus-python](https://github.com/jupyter-xeus/xeus-python). Here we use it directly.
+pyjs is also what runs under the hood of the Python kernel in JupyterLite, [xeus-python](https://github.com/jupyter-xeus/xeus-python). However, in the following demos we use pyjs directly.
 
 ## pyjs in a web page
 There are two ways to add pyjs to a website: via a CDN, or via npm.
