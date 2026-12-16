@@ -1,0 +1,66 @@
+context:
+  name: pyegui
+  version: 0.5.0
+  # Current main: v0.5.0 plus the later API additions (no newer tag yet).
+  commit: 7db30f9df4a23818d9e2485547fe30851df0feee
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/GachiLord/pyegui/archive/${{ commit }}.tar.gz
+  sha256: 96d401574d0f27634b2f1b026acb3061e551c9757b7d99ac965ba189b2ff440a
+  patches:
+  # eframe's web backend only targets wasm32-unknown-unknown, so on Emscripten
+  # draw with egui + egui_glow on a canvas-host WebGL2 context instead.
+  - patches/0001-emscripten-egui-glow-backend.patch
+
+build:
+  number: 0
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - cross-python_${{ target_platform }}
+  - rust-nightly
+  - maturin
+  host:
+  - python-dev
+  run:
+  - python
+  # canvas-host and OffscreenCanvas support are linked into the kernel
+  # (xeus-python with canvas-host-static), not into this extension.
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_pyegui.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+about:
+  homepage: https://github.com/GachiLord/pyegui
+  repository: https://github.com/GachiLord/pyegui
+  summary: Immediate mode GUI library for Python, binding egui
+  description: |
+    Python bindings around the egui immediate mode GUI library. On Emscripten
+    the patched package renders through egui_glow on a canvas-host OffscreenCanvas
+    inside a xeus-python JupyterLite kernel; `run_native` returns immediately
+    and frames are painted by the kernel's event loop.
+  license: MIT
+  license_file: LICENSE
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
