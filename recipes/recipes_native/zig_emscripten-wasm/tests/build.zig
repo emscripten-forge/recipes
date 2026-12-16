@@ -9,7 +9,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    // Needs Emscripten's libc headers, see --search-prefix in test_toolchain.sh.
+    // Needs Emscripten's libc headers, which ZIG_ARGS provides (--search-prefix on the sysroot).
     mod.addCSourceFile(.{ .file = b.path("c_part.c") });
     b.installArtifact(b.addLibrary(.{ .name = "zigtest", .linkage = .static, .root_module = mod }));
 }

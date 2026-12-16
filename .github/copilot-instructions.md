@@ -163,10 +163,11 @@ requirements:
 ```
 
 **Zig packages:**
-Build a static archive with `zig build ${ZIG_ARGS}` (`${{ compiler('zig') }}` sets `ZIG_TARGET` and `ZIG_ARGS`, `build.zig` must use `b.standardTargetOptions()`); link shared libraries and executables with `emcc`:
+Build a static archive with `zig build ${ZIG_ARGS}` (`${{ compiler('zig') }}` sets `ZIG_TARGET` and `ZIG_ARGS`, which also carries Emscripten's sysroot for C sources; `build.zig` must use `b.standardTargetOptions()`); link shared libraries and executables with `emcc`. List `compiler('c')` too: it pins Emscripten to the version of `variant.yaml`, `compiler('zig')` does not:
 ```yaml
 requirements:
   build:
+  - ${{ compiler('c') }}
   - ${{ compiler('zig') }}
 ```
 ```bash

@@ -4,8 +4,9 @@ export fn zig_add(a: i32, b: i32) i32 {
     return a + b;
 }
 
-// std.debug.print reaches poll(), whose nfds_t Zig declares as usize while
-// Emscripten keeps it 32-bit on wasm64: loading fails without the activation fix.
+// std.debug.print pulls in poll(), whose nfds_t Zig declares as usize while
+// Emscripten keeps it 32-bit on wasm64: dlopen() of the side module fails without
+// the activation fix (a static link only warns, so only the dynamic test catches it).
 export fn zig_log(n: i32) void {
     std.debug.print("zig says {d}\n", .{n});
 }

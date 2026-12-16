@@ -327,11 +327,12 @@ Zig cross-compiles to `wasm32-emscripten` and `wasm64-emscripten`, but it ships 
 `${{ compiler('zig') }}` installs the Zig compiler with the matching Emscripten toolchain (`zig_emscripten-wasm32` / `zig_emscripten-wasm64`) and exports:
 
 - `ZIG_TARGET`: `wasm32-emscripten` or `wasm64-emscripten`.
-- `ZIG_ARGS`: arguments for `zig build`, `-Dtarget=$ZIG_TARGET` and `--search-prefix $PREFIX`. `-Dtarget` requires the project's `build.zig` to use `b.standardTargetOptions()`.
+- `ZIG_ARGS`: arguments for `zig build`: `-Dtarget=$ZIG_TARGET`, `--search-prefix $PREFIX` and `--search-prefix` on Emscripten's sysroot, which provides the libc headers for C sources. `-Dtarget` requires the project's `build.zig` to use `b.standardTargetOptions()`.
 
 ```yaml
 requirements:
   build:
+  - ${{ compiler('c') }}  # pins Emscripten to the version of variant.yaml, compiler('zig') does not
   - ${{ compiler('zig') }}
   - zig 0.17.0.*  # only if the project needs a specific Zig release
 ```
@@ -351,7 +352,7 @@ Zig code is position independent on Emscripten targets, so the archive can be li
 
 - Emscripten owns the linear memory. Zig's default `std.heap.page_allocator` calls `memory.grow` behind its back, so use `std.heap.c_allocator` (with `link_libc = true`) or override `os.heap.page_allocator` in the root source file, as the patch of [libghostty-vt](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_wasm/libghostty-vt) does.
 - Zig cannot link executables for Emscripten and `pub fn main` is not exported from an archive: export the entry point from C-ABI code (`export fn main(argc: c_int, argv: [*][*:0]u8) c_int`) and link the archive with `emcc`.
-- C sources compiled by `zig build` need Emscripten's headers: add `--search-prefix "$EMSCRIPTEN_FORGE_EMSDK_DIR/upstream/emscripten/cache/sysroot"`.
+- The search prefixes of `ZIG_ARGS` apply to every artifact of the build, native helper tools included: a native C tool built by the same `zig build` can pick up Emscripten's headers.
 
 Test the library from C with `emcc` and `node`, as in the [libghostty-vt](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_wasm/libghostty-vt) tests, and include `generic-testing`.
 
