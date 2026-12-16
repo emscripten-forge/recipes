@@ -1,5 +1,5 @@
 context:
-  version: 0.3.0
+  version: 0.5.0
 
 package:
   name: xeus-haskell
@@ -7,39 +7,41 @@ package:
 
 source:
   url: https://github.com/jupyter-xeus/xeus-haskell/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: a2ec33edb675d04ea9e206a923aabf39e1e7e58d3b35f4471752ff320e64457f
-  patches:
-  - patches/0001-use-shared-xeus.patch
+  sha256: d67f1be71b87990688baac47c41f010b4b7e98c38a38e2d9920451a13813e85c
 
 build:
-  number: 1
+  number: 0
+  skip: ${{ target_platform != "emscripten-wasm32" }}
 
 requirements:
-  build:
-  - ${{ compiler("cxx") }}
-  - ${{ compiler("c") }}
-  - cmake
-  - make
-  host:
-  - nlohmann_json
-  - nlohmann_json-abi
-  - xeus
-  - xeus-lite-static
+  run:
+  - xeus-haskell-mhs ==${{ version }}
+  - xeus-haskell-ghc ==${{ version }}
 
 tests:
-- package_contents:
-    files:
-    - bin/xhaskell.wasm
-    - bin/xhaskell.js
-- script: generic-testing
+- script: |
+    test -s "$PREFIX/bin/xhaskell-mhs.wasm"
+    test -s "$PREFIX/bin/xhaskell-ghc.wasm"
+    test -s "$PREFIX/share/xeus-haskell/ghc/rootfs.tar.zst"
+    mkdir -p wasm-build/_deps/ghc .pixi/envs
+    ln -s "$PREFIX" .pixi/envs/wasm-host
+    ln -s "$PREFIX/share/xeus-haskell/ghc" wasm-build/_deps/ghc/resources
+    ln -s "$PREFIX"/bin/xhaskell-{ghc,mhs}.{js,wasm} wasm-build/
+    playwright install chromium
+    NODE_PATH="$(dirname "$(command -v node)")/../lib/node_modules" playwright test --config test/browser/playwright.config.cjs
+  files:
+    source:
+    - test/browser/**
+    - xhaskell/ghc/share/jupyter/kernels/xhaskell-ghc/kernel.json.in
   requirements:
     build:
-    - generic-testing
+    - nodejs >=22
+    - playwright >=1.61,<2
 
 about:
   license: Apache-2.0
   license_file: LICENSE
-  summary: Haskell kernel for Jupyter based on xeus
+  summary: Install both the MicroHs and GHC Wasm kernels for JupyterLite
   homepage: https://github.com/jupyter-xeus/xeus-haskell
 
 extra:
