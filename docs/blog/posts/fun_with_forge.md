@@ -140,7 +140,7 @@ const pyjs = await initializePyjsRuntime({
 });
 ```
 
-This is the flexible way: a REPL or a playground cannot know in advance what its users will import. The next example installs numpy this way before it runs:
+Installing packages dynamically is more flexible because a REPL or a playground cannot know in advance what its users will import. The next example installs numpy this way before it runs:
 
 ```{code-block} python
 :class: fwf-run fwf-needs-numpy
