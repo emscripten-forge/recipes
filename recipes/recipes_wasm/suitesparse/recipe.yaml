@@ -1,5 +1,6 @@
 context:
   version: "7.13.0"
+  build_number: 0
   amd_version: 3.3.4
   btf_version: 2.3.3
   camd_version: 3.3.5
@@ -15,6 +16,18 @@ context:
   spex_version: 3.2.4
   spqr_version: 4.3.6
   umfpack_version: 6.3.8
+  # Encode suitesparse version in build number
+  # so later builds are consistently above earlier ones.
+  # Build B for suitesparse x.y.z has build number: XXYYZZBB.
+  version_major: ${{ (version | split("."))[0] | int }}
+  version_minor: ${{ (version | split("."))[1] | int }}
+  version_patch: ${{ (version | split("."))[2] | int }}
+  build_offset: >-
+    ${{
+        (version_major * 1000000)
+      + (version_minor * 10000)
+      + (version_patch * 100)
+    }}
 
 recipe:
   name: suitesparse
@@ -27,7 +40,7 @@ source:
   - patches/0001-Add-hidden-Fortran-string-length-arguments.patch
 
 build:
-  number: 0
+  number: ${{ build_number + (build_offset | int) }}
 
 outputs:
 
