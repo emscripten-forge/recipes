@@ -50,7 +50,7 @@ To run Python in a browser, two things are needed: a Python interpreter compiled
 It is also what runs below the Python kernel of JupyterLite, [xeus-python](https://github.com/jupyter-xeus/xeus-python). Here we use it directly.
 
 ## pyjs in a web page
-
+There are two ways to add pyjs to a website: via a CDN, or via npm.
 ### From a CDN
 
 pyjs is one npm package, [`@derthorsten/pyjs`](https://www.npmjs.com/package/@derthorsten/pyjs) (eventually it will move to the `@emscripten-forge` scope). It contains the runtime, Python and its standard library, and can be imported straight from [jsDelivr](https://www.jsdelivr.com/). This is a complete page, with no install and no build step:
