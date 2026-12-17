@@ -7,7 +7,6 @@ emcmake cmake ${CMAKE_ARGS} -S "${SRC_DIR}" -B build -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
   -DCMAKE_PREFIX_PATH="${PREFIX}" \
-  -DXEUS_CPP_KERNELSPEC_PATH="/bin/" \
   -DXEUS_CPP_BUILD_TESTS=OFF \
   -DSYSROOT_PATH="${sysroot_path}"
 

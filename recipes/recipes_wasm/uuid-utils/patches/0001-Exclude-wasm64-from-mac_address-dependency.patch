@@ -1,0 +1,26 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -26,5 +26,5 @@
+     "fast-rng",
+ ]}
+ 
+-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
++[target.'cfg(not(any(target_arch = "wasm32", target_arch = "wasm64")))'.dependencies]
+ mac_address = "1.1.8"
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,4 +1,4 @@
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(any(target_arch = "wasm32", target_arch = "wasm64")))]
+ use mac_address::MacAddressIterator;
+ use pyo3::{
+     IntoPyObjectExt,
+@@ -445,7 +445,7 @@
+         (mac & (1 << 41)) == 0
+     }
+ 
+-    #[cfg(not(target_arch = "wasm32"))]
++    #[cfg(not(any(target_arch = "wasm32", target_arch = "wasm64")))]
+     {
+         let mut first_local_mac: Option<u64> = None;
+         if let Ok(iter) = MacAddressIterator::new() {

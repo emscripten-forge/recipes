@@ -1,0 +1,96 @@
+context:
+  name: libgeogram
+  version: 1.10.2
+
+source:
+  url: https://github.com/BrunoLevy/geogram/releases/download/v${{ version }}/geogram_${{ version }}.tar.gz
+  sha256: f1f95967c412168140ba663748a170ad953f52226909d5f9409ccbecd71aff84
+  patches:
+  # The Emscripten platform file re-includes Emscripten.cmake from a path it
+  # looks up via find_path(emcc.py), which fails under the conda toolchain
+  # (and is redundant with emcmake), and it hard-codes the compilers and
+  # app-only flags (GLFW, WebGL, TOTAL_MEMORY, exported main). Keep only the
+  # warning and FP flags that the library itself needs.
+  - patches/0001-emscripten-platform-for-library-builds.patch
+  # Add the include define and -L to the pkg-config file so consumers pick
+  # up the bundled third-party headers (zlib, lua) that the public headers use.
+  - patches/0002-pkgconfig-builtin-deps.patch
+  # GEO::initialize() mounts NODEFS when running under node, which throws a
+  # ReferenceError unless the program links -lnodefs.js. Only mount it when
+  # NODEFS is available.
+  - patches/0003-only-mount-nodefs-when-linked.patch
+  # Recipes are built without threads, so Emscripten reports one core and the
+  # pthread-based thread manager is dead code. Use geogram's monothread
+  # manager instead, so the library carries no pthread symbols.
+  - patches/0004-monothread-manager-without-pthreads.patch
+  # In shared builds OpenNL's DLL loader is only compiled for Unix/Windows, so
+  # nlOpenDLL & co. stayed undefined in libgeogram.so; use the existing stubs.
+  - patches/0005-opennl-dll-stubs-on-emscripten.patch
+
+build:
+  number: 0
+
+outputs:
+- package:
+    name: libgeogram
+    version: ${{ version }}
+  requirements:
+    build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+    run_exports:
+    - ${{ pin_subpackage('libgeogram', upper_bound='x.x') }}
+  build:
+    script: build.sh
+  tests:
+  - package_contents:
+      files:
+      - lib/libgeogram.so
+      - include/geogram1/geogram/basic/common.h
+      - include/geogram1/geogram/delaunay/delaunay.h
+      - include/geogram1/geogram/third_party/zlib/zlib.h
+      - lib/pkgconfig/geogram1.pc
+  - script:
+    - build_tests.sh
+    requirements:
+      build:
+      - ${{ compiler('cxx') }}
+      - nodejs
+    files:
+      recipe:
+      - build_tests.sh
+      - tests/
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+about:
+  homepage: https://github.com/BrunoLevy/geogram
+  repository: https://github.com/BrunoLevy/geogram
+  documentation: https://brunolevy.github.io/geogram/
+  # Geogram itself is BSD-3-Clause. TetGen (AGPL-3.0), Triangle and HLBFGS
+  # (both non-commercial only) are disabled in build.sh; the remaining bundled
+  # libraries (amgcl, libMeshb, lua, rply, xatlas, stb) are MIT/public domain,
+  # zlib is Zlib, and PoissonRecon is BSD-3-Clause.
+  license: BSD-3-Clause AND MIT AND Zlib
+  license_file:
+  - LICENSE
+  - src/lib/geogram/third_party/amgcl/LICENSE.md
+  - src/lib/geogram/third_party/libMeshb/LICENSE.txt
+  - src/lib/geogram/third_party/rply/LICENSE
+  - src/lib/geogram/third_party/zlib/LICENSE
+  - src/lib/geogram/third_party/PoissonRecon/LICENSE.txt
+  summary: A programming library of geometric algorithms (Delaunay, Voronoi, mesh processing)
+  description: |
+    Geogram is a programming library with geometric algorithms: 2D and 3D
+    Delaunay triangulations, restricted Voronoi diagrams, centroidal Voronoi
+    tessellations, surface remeshing, mesh repair and decimation, Poisson
+    surface reconstruction, exact geometric predicates and the OpenNL sparse
+    linear solver.
+
+extra:
+  recipe-maintainers:
+  - mmesch
