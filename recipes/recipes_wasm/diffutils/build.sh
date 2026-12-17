@@ -1,13 +1,6 @@
-#!/bin/bash
-set -eo pipefail
-
-CONFIG_CFLAGS="\
-    -Os \
-    "
+export EMCC_CFLAGS="${EMCC_CFLAGS} -Oz"
 
 CONFIG_LDFLAGS="\
-    -Os \
-    --minify=0 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
     -sEXPORTED_FUNCTIONS=_main,_raise \
@@ -22,7 +15,6 @@ emconfigure ./configure \
     --host=$HOST \
     --disable-nls \
     --disable-threads \
-    CFLAGS="$CFLAGS $CONFIG_CFLAGS" \
     LDFLAGS="$LDFLAGS $CONFIG_LDFLAGS" \
     gl_cv_func_strcasecmp_works=yes
 
