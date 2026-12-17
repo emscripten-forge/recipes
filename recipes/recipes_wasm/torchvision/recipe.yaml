@@ -1,0 +1,79 @@
+context:
+  version: 0.30.0a0
+  commit: 4260301135e34180d865426765487113f84e7707
+
+package:
+  name: torchvision
+  version: ${{ version }}
+
+source:
+  git: https://github.com/pytorch/vision.git
+  rev: ${{ commit }}
+
+build:
+  number: 0
+  script:
+    file: build.sh
+    env:
+      GIT_REV: ${{ commit }}
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cross-python_${{ target_platform }}
+  - python
+  - pip
+  - setuptools
+  - wheel
+  - cmake
+  - make
+  host:
+  - python-dev
+  - libtorch
+  - libpng-static
+  - libjpeg-turbo-static
+  - libwebp-static
+  - zlib-static
+  run:
+  - python
+  # extensions use torch's stable ABI (>= 2.14)
+  - pytorch >=2.14
+  - numpy
+  - pillow >=5.3.0,!=8.3.*
+
+tests:
+- script: pytester
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+  files:
+    recipe:
+    - test_torchvision.py
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/pytorch/vision
+  repository: https://github.com/pytorch/vision
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: Image and video datasets and models for torch deep learning (CPU, WebAssembly)
+  description: |
+    torchvision built against the emscripten-forge pytorch. CUDA is not
+    supported; PNG, JPEG, GIF and WebP codecs and all CPU operators are.
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

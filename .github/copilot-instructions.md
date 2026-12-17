@@ -288,7 +288,7 @@ Build the recipe with rattler-build:
 
 ```bash
 rattler-build build \
-  --package-format tar-bz2 \
+  --package-format conda \
   -c https://repo.prefix.dev/emscripten-forge-4x \
   -c microsoft \
   -c conda-forge \

@@ -5,7 +5,7 @@ set -euo pipefail
 export CXXFLAGS="${CXXFLAGS:-} ${EM_FORGE_CFLAGS_BASE:-} -I${PREFIX}/include"
 export LDFLAGS="${LDFLAGS:-} ${EM_FORGE_LDFLAGS_BASE:-}"
 
-emcmake cmake -S tests -B build_tests \
+emcmake cmake ${CMAKE_ARGS} -S tests -B build_tests \
     -GNinja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="${PREFIX}" \
