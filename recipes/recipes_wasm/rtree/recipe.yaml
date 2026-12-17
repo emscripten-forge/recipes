@@ -9,6 +9,10 @@ package:
 source:
   url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/rtree-${{ version }}.tar.gz
   sha256: c6b1b3550881e57ebe530cc6cffefc87cd9bf49c30b37b894065a9f810875e46
+  patches:
+  # Index_InsertData takes size_t nDataLength; declared as c_uint32 it passes a JS number
+  # on wasm64 and libffi's i64 argument conversion fails ("Cannot convert 0 to a BigInt").
+  - patches/size_t-nDataLength.patch
 
 build:
   number: 0
@@ -63,10 +67,5 @@ about:
   summary: R-Tree spatial index for Python GIS (ctypes wrapper of libspatialindex)
 
 extra:
-  # ctypes calls into libspatialindex_c fail on wasm64 ("Cannot convert 0 to a BigInt")
-  ci:
-    platforms:
-      emscripten-wasm32: true
-      emscripten-wasm64: false
   recipe-maintainers:
   - Alex-PLACET
