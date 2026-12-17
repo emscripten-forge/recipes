@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
+autoreconf -fi
+
 emconfigure ./configure \
   --prefix="${PREFIX}" \
   --host="${HOST}" \

@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
+autoreconf -fi
+
 # Update config.sub/config.guess so wasm32/wasm64-unknown-emscripten is recognized
 cp "${BUILD_PREFIX}/share/gnuconfig/config.sub" "${BUILD_PREFIX}/share/gnuconfig/config.guess" .
 

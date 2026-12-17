@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
+# Git checkout: pin the version (no .git describe) and skip autogen.sh, which downloads
+# the DNN model that this non-DNN build does not use.
+printf 'AUTO_UPDATE=no\nPACKAGE_VERSION="%s"\n' "${PKG_VERSION}" > package_version
+autoreconf -fi
+
 emconfigure ./configure \
   --prefix="${PREFIX}" \
   --host="${HOST}" \
