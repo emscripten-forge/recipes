@@ -1,0 +1,58 @@
+context:
+  version: 3.3.1
+
+package:
+  name: cxxopts
+  version: ${{ version }}
+
+source:
+  url: https://github.com/jarro2783/cxxopts/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 3bfc70542c521d4b55a46429d808178916a579b28d048bd8c727ee76c39e2072
+
+build:
+  number: 0
+  noarch: generic
+  script:
+  - cmake ${CMAKE_ARGS} -S . -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$PREFIX -DCXXOPTS_BUILD_EXAMPLES=OFF -DCXXOPTS_BUILD_TESTS=OFF -DCXXOPTS_ENABLE_INSTALL=ON
+  - ninja -C build install
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+
+tests:
+- package_contents:
+    files:
+    - include/cxxopts.hpp
+    - lib/cmake/cxxopts/cxxopts-config.cmake
+    - lib/pkgconfig/cxxopts.pc
+- script: target_platform=${{ host_platform }} generic-testing
+  requirements:
+    build:
+    - generic-testing
+- script:
+  - bash build_tests.sh
+  requirements:
+    build:
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+    - nodejs
+  files:
+    recipe:
+    - build_tests.sh
+    - tests/
+
+about:
+  homepage: https://github.com/jarro2783/cxxopts
+  repository: https://github.com/jarro2783/cxxopts
+  license: MIT
+  license_family: MIT
+  license_file: LICENSE
+  summary: Lightweight C++ command line option parser (header-only)
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

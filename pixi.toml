@@ -2,7 +2,10 @@
 name = "emscripten-forge"
 version = "0.1.0"
 description = "The emscripten-forge for emscripten-wasm32 and emscripten-wasm64 builds."
-authors = ["DerThorsten <derthorstenbeier@gmail.com>"]
+authors = [
+    "DerThorsten <derthorstenbeier@gmail.com>",
+    "IsabelParedes <isabel.paredes@quantstack.net>"
+]
 channels = ["conda-forge"]
 platforms = ["osx-arm64", "osx-64", "linux-64"]
 
@@ -33,7 +36,7 @@ args = [
 ]
 cmd = """
 rattler-build build \
-    --package-format tar-bz2 \
+    --package-format conda \
     -c https://prefix.dev/emscripten-forge/6x \
     -c conda-forge \
     -c bioconda \
@@ -80,15 +83,15 @@ depends-on = [
 # documentation feature / tasks
 ############################################
 
-
 [feature.feature_documentation]
 [feature.feature_documentation.dependencies]
 ablog = "<1"
 myst-parser = "<6"
 python = "3.14.*"
 sphinx = "<10"
+sphinx-autobuild = "*"
 sphinx-book-theme = "*"
-
+sphinxext-opengraph = "*"
 
 [feature.feature_documentation.tasks.docs-build]
 cmd = ["make", "html"]
@@ -96,6 +99,10 @@ cwd = "docs"
 
 [feature.feature_documentation.tasks.docs-serve]
 cmd = ["python", "-m", "http.server", "--directory", "_build/html", "8000"]
+cwd = "docs"
+
+[feature.feature_documentation.tasks.docs-watch]
+cmd = ["sphinx-autobuild", ".", "_build/html", "--port", "8000"]
 cwd = "docs"
 
 ############################################

@@ -1,4 +1,4 @@
-export EMCC_CFLAGS="${EMCC_CFLAGS} -Os"
+export EMCC_CFLAGS="${EMCC_CFLAGS} -Oz"
 
 export CONFIG_CXXFLAGS="\
     -I$BUILD_PREFIX/include \
@@ -6,9 +6,9 @@ export CONFIG_CXXFLAGS="\
 
 # stringToNewUTF8 and writeArrayToMemory are used by libgit2.
 export CONFIG_LDFLAGS="\
-    --minify=0 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
+    -sEXPORTED_FUNCTIONS=_main,_raise \
     -sEXPORTED_RUNTIME_METHODS=FS,ENV,PROXYFS,TTY,stringToNewUTF8,writeArrayToMemory \
     -sFORCE_FILESYSTEM=1 \
     -sMODULARIZE=1 \

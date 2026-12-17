@@ -13,10 +13,6 @@ rm -rf third-party/flatbuffers
 mkdir -p third-party/flatbuffers
 ln -sfn "${PREFIX}/include" third-party/flatbuffers/include
 
-rm -rf third-party/gflags
-mkdir -p third-party/gflags
-cp "${RECIPE_DIR}/gflags.cmake" third-party/gflags/CMakeLists.txt
-
 rm -rf backends/xnnpack/third-party/FXdiv
 mkdir -p backends/xnnpack/third-party/FXdiv
 ln -sfn "${PREFIX}/include" backends/xnnpack/third-party/FXdiv/include
@@ -46,10 +42,3 @@ emcmake cmake -S "$src_dir" -B build \
 
 emmake ninja -C build -j"${CPU_COUNT}"
 emmake ninja -C build install
-
-if [ -f build/lib/libextension_evalue_util.a ]; then
-    install -Dm644 build/lib/libextension_evalue_util.a "${PREFIX}/lib/libextension_evalue_util.a"
-    sed -i.bak "s|\"$PWD/build/lib/libextension_evalue_util.a\"|\"\${_IMPORT_PREFIX}/lib/libextension_evalue_util.a\"|g" \
-        "${PREFIX}/lib/cmake/ExecuTorch/ExecuTorchTargets-release.cmake"
-    rm "${PREFIX}/lib/cmake/ExecuTorch/ExecuTorchTargets-release.cmake.bak"
-fi

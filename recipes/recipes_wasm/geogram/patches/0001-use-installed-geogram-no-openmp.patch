@@ -1,0 +1,35 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 6a6b6ee..3bcb764 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -43,7 +43,8 @@ target_link_libraries(geogram_ext PRIVATE ${GRP_LINK_LIBRARIES})
+ target_compile_features(geogram_ext PRIVATE cxx_std_20)
+ 
+ find_package(OpenMP)
+-if (OpenMP_CXX_FOUND)
++# emscripten-forge: recipes are built without threads
++if (OpenMP_CXX_FOUND AND NOT EMSCRIPTEN)
+     target_link_libraries(geogram_ext PUBLIC OpenMP::OpenMP_CXX)
+ endif ()
+ 
+diff --git a/src/extern/CMakeLists.txt b/src/extern/CMakeLists.txt
+index 55969d8..4c1b124 100644
+--- a/src/extern/CMakeLists.txt
++++ b/src/extern/CMakeLists.txt
+@@ -1,3 +1,16 @@
++# emscripten-forge: link against an installed geogram when its location is
++# given, instead of building the vendored copy.
++if (GEOGRAM_LIBRARY AND GEOGRAM_INCLUDE_DIR)
++    message(STATUS "Using installed geogram: ${GEOGRAM_LIBRARY}")
++    add_library(geogram UNKNOWN IMPORTED GLOBAL)
++    set_target_properties(geogram PROPERTIES
++            IMPORTED_LOCATION "${GEOGRAM_LIBRARY}"
++            INTERFACE_INCLUDE_DIRECTORIES "${GEOGRAM_INCLUDE_DIR}"
++            INTERFACE_COMPILE_DEFINITIONS GEOGRAM_USE_BUILTIN_DEPS)
++    set(GRP_LINK_LIBRARIES ${GRP_LINK_LIBRARIES} geogram PARENT_SCOPE)
++    return()
++endif ()
++
+ if (NOT TARGET geogram)
+     message(STATUS "Fetching geogram...")
+     set(VORPALINE_BUILD_DYNAMIC OFF CACHE BOOL "" FORCE)

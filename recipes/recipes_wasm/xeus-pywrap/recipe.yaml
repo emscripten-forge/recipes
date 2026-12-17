@@ -1,5 +1,5 @@
 context:
-  version: 0.1.2
+  version: 0.2.0
 
 package:
   name: xeus-pywrap
@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://github.com/DerThorsten/xeus-pywrap/archive/refs/tags/${{ version }}.tar.gz
-  sha256: bfe2aa21c3b5597d9f608e3207bed08846a98d051fb423d6fc9595c500639093
+  sha256: d06934df1e180573922b939311bf097a827084ec0d00a533aa1aa97b9a2a20ae
 
 build:
   number: 0
@@ -23,21 +23,28 @@ requirements:
   - nlohmann_json
   - nlohmann_json-abi
   - xeus
-  - xeus-lite-static >=5.0.0
-  - pybind11<3
+  - xeus-lite-static
+  - pybind11
   - pybind11_json
   - xtl
-  - pyjs-dev
+  # xeus-pywrap >= 0.2 starts python with pyjs >= 6 (pyjs_initialize)
+  - pyjs-dev >=6.2
   run:
   - python
-  - pyjs >=4.0.6
+  - pyjs >=6.2
 
 tests:
+# xeus-pywrap is the executable of kernels written in python (e.g.
+# xeus-shakespearelang) and the python package xpywrap, not a kernel itself:
+# no kernel spec
 - package_contents:
     files:
-    - bin/xpywrap.wasm
-    - bin/xpywrap.js
-    - lib/python3.14/site-packages/xpywrap/__init__.py
+      exists:
+      - bin/xpywrap.wasm
+      - bin/xpywrap.js
+      - lib/python3.14/site-packages/xpywrap/__init__.py
+      not_exists:
+      - share/jupyter/kernels/**
 - script:
   - generic-testing
   requirements:
