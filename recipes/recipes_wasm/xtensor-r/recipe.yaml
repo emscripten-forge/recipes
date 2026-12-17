@@ -1,0 +1,53 @@
+context:
+  name: xtensor-r
+  version: 0.17.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/xtensor-stack/xtensor-r/archive/refs/tags/${{ version }}.tar.gz
+  sha256: dcbf4b4ff3acabd6e4ef4b723315746658a881388d45e19853647fcdb4f3711d
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - r-base
+  - cmake
+  - ninja
+  host:
+  - xtensor >=0.27.1,<0.28
+  - xtl >=0.8.1,<0.9
+  run:
+  - ${{ pin_compatible('xtensor', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('xtl', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- package_contents:
+    include:
+    - xtensor-r/rarray.hpp
+    files:
+    - lib/cmake/xtensor-r/xtensor-rConfig.cmake
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/xtensor-stack/xtensor-r
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: R bindings for xtensor, the C++ tensor algebra library
+  description: |
+    xtensor-r enables inplace use of R arrays in C++ with all the benefits from
+    xtensor
+  documentation: https://xtensor-r.readthedocs.io
+  repository: https://github.com/xtensor-stack/xtensor-r
+
+extra:
+  recipe-maintainers:
+  - IsabelParedes

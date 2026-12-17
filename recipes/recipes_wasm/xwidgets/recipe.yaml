@@ -1,13 +1,12 @@
 context:
   version: 0.31.1
 
-
 source:
   url: https://github.com/jupyter-xeus/xwidgets/archive/refs/tags/${{ version }}.tar.gz
   sha256: e9c265776b61b089fccea6563dd2e2ff756a21a3ed1df7342ede1840acf376b1
 
 build:
-  number: 2
+  number: 3
 
 outputs:
 - package:
@@ -24,7 +23,7 @@ outputs:
     - make
     host:
     - nlohmann_json >=3.12
-    - xeus 6.2.*
+    - xeus
     - xproperty < 0.14
     run:
     - jupyterlab_widgets >=3.0.15,<3.1.0
@@ -33,15 +32,15 @@ outputs:
     - ${{ pin_subpackage("xwidgets", upper_bound="x.x") }}
 
   tests:
+  - package_contents:
+      files:
+      - include/xwidgets/*
+      - lib/libxwidgets.so
   - script:
-    - test -d $PREFIX/include/xwidgets
-    - test -f $PREFIX/include/xwidgets/xtransport.hpp
-    - test -f $PREFIX/lib/libxwidgets.so
     - generic-testing
     requirements:
       build:
       - generic-testing
-
 
 about:
   license: BSD-3-Clause
@@ -49,6 +48,7 @@ about:
   license_file: LICENSE
   summary: C++ backend for Jupyter interactive widgets
   homepage: https://github.com/jupyter-xeus/xwidgets
+
 extra:
   recipe-maintainers:
   - DerThorsten

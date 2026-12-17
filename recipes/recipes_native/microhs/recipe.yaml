@@ -1,0 +1,44 @@
+context:
+  version: 0.17.11.0
+
+package:
+  name: microhs
+  version: ${{ version }}
+
+source:
+  url: https://github.com/augustss/MicroHs/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: eb7126145ca84c59b32733e19fd55483b01f09d2347fe32e5a864884421e8d53
+
+build:
+  number: 0
+  skip: win
+
+requirements:
+  build:
+  - ${{ compiler("c") }}
+  - make
+  - sed
+  - coreutils
+
+tests:
+- package_contents:
+    files:
+    - share/microhs/bin/mhs
+    - share/microhs/generated/base.pkg
+    - share/microhs/src/runtime/eval.c
+    - share/microhs/src/MicroHs/Compile.hs
+- script: |
+    export MHSDIR="$PREFIX/share/microhs"
+    echo 'main = print (6 * 7)' > Main.hs
+    "$MHSDIR/bin/mhs" -c --embed-packages "$MHSDIR/generated/base.pkg" Main -o Main.c
+    test -s Main.c
+
+about:
+  homepage: https://github.com/augustss/MicroHs
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: MicroHs host compiler, precompiled base and runtime sources for cross compilation
+
+extra:
+  recipe-maintainers:
+  - tani
