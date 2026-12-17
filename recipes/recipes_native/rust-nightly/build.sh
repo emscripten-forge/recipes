@@ -1,35 +1,14 @@
 #!/bin/bash
 # Build rustc + cargo + std (host, wasm32-unknown-emscripten, wasm64-unknown-emscripten)
-# from source and install them into $PREFIX.
+# from the official rustc-nightly-src tarball and install them into $PREFIX.
 
 set -euxo pipefail
 
 export RUST_BACKTRACE=1
 
-fetch_submodule() {
-    git submodule update --init --depth 1 "$1"
-}
-
-fetch_submodule library/backtrace
-fetch_submodule src/tools/cargo
-fetch_submodule src/doc/book
-fetch_submodule src/doc/reference
-fetch_submodule src/tools/rustc-perf
-
-SUBMODULE_SHA="$(git ls-tree HEAD src/llvm-project | awk '{print $3}')"
-rm -rf src/llvm-project
-git clone --filter=blob:none --no-checkout --depth 1 \
-    https://github.com/rust-lang/llvm-project.git src/llvm-project
-git -C src/llvm-project fetch --depth 1 origin "${SUBMODULE_SHA}"
-git -C src/llvm-project sparse-checkout init --cone
-git -C src/llvm-project sparse-checkout set libunwind
-git -C src/llvm-project checkout "${SUBMODULE_SHA}"
-
-unset EM_FORGE_OPTFLAGS EM_FORGE_DBGFLAGS EM_FORGE_LDFLAGS_BASE \
-      EM_FORGE_CFLAGS_BASE EM_FORGE_SIDE_MODULE_LDFLAGS EM_FORGE_SIDE_MODULE_CFLAGS
 unset CC CXX AR RANLIB
 
-export LD_LIBRARY_PATH="${BUILD_PREFIX}/lib:${PREFIX}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+export LD_LIBRARY_PATH="${PREFIX}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 
 # Map the conda platform onto a Rust host triple (this is a native build).
 case "${target_platform}" in

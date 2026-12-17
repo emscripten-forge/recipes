@@ -1,0 +1,133 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 04a7489..acd429a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -790,6 +790,10 @@ elseif ("${CMAKE_SYSTEM_NAME}" STREQUAL "Android")
+   # Dependency: libc is the only required library on Android as it also provides libpthread.
+   message(STATUS "[blend2d] Adding libc dependency (Android)")
+   list(APPEND BLEND2D_LIBS c)
++elseif ("${CMAKE_SYSTEM_NAME}" STREQUAL "Emscripten")
++  # Dependency: none. libc is part of the main module; linking it statically into a
++  # side module would pull in pthread start-up code that needs unavailable symbols.
++  message(STATUS "[blend2d] No extra library dependencies (Emscripten)")
+ elseif ("${CMAKE_SYSTEM_NAME}" STREQUAL "Haiku")
+   # Dependency: libroot is used by Haiku instead of libc, so link to libroot and libpthread.
+   message(STATUS "[blend2d] Adding libroot, libm, and libpthread dependencies (Haiku)")
+diff --git a/blend2d/threading/conditionvariable_p.h b/blend2d/threading/conditionvariable_p.h
+index 1491f26..a150ca1 100644
+--- a/blend2d/threading/conditionvariable_p.h
++++ b/blend2d/threading/conditionvariable_p.h
+@@ -10,7 +10,7 @@
+ #include <blend2d/threading/mutex_p.h>
+ #include <blend2d/threading/threadingutils_p.h>
+ 
+-#if !defined(_WIN32)
++#if !defined(_WIN32) && !defined(BL_NO_THREADS)
+   #include <pthread.h>
+   #include <sys/time.h>
+ #endif
+@@ -50,6 +50,15 @@ public:
+     // We don't trace `BL_ERROR_TIMED_OUT` as it's not unexpected.
+     return BL_ERROR_TIMED_OUT;
+   }
++#elif defined(BL_NO_THREADS)
++  BL_INLINE BLConditionVariable() noexcept {}
++
++  BL_INLINE void signal() noexcept {}
++  BL_INLINE void broadcast() noexcept {}
++
++  // Nobody can ever signal a single-threaded process, waiting would block forever.
++  BL_INLINE BLResult wait(BLMutex&) noexcept { return bl_make_error(BL_ERROR_INVALID_STATE); }
++  BL_INLINE BLResult wait_for(BLMutex&, uint64_t) noexcept { return BL_ERROR_TIMED_OUT; }
+ #else
+   pthread_cond_t handle;
+ 
+diff --git a/blend2d/threading/mutex_p.h b/blend2d/threading/mutex_p.h
+index ab8a7a5..943c4a6 100644
+--- a/blend2d/threading/mutex_p.h
++++ b/blend2d/threading/mutex_p.h
+@@ -9,7 +9,13 @@
+ #include <blend2d/core/api-internal_p.h>
+ #include <utility>
+ 
+-#if !defined(_WIN32)
++// Single-threaded WebAssembly (Emscripten without -pthread, e.g. JupyterLite): there is nobody to
++// synchronize with, so locks are no-ops and no pthread symbols end up in the library.
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++  #define BL_NO_THREADS
++#endif
++
++#if !defined(_WIN32) && !defined(BL_NO_THREADS)
+   #include <pthread.h>
+ #endif
+ 
+@@ -114,6 +120,12 @@ public:
+   BL_INLINE void lock() noexcept { AcquireSRWLockExclusive(&handle); }
+   BL_INLINE bool try_lock() noexcept { return TryAcquireSRWLockExclusive(&handle) != 0; }
+   BL_INLINE void unlock() noexcept { ReleaseSRWLockExclusive(&handle); }
++#elif defined(BL_NO_THREADS)
++  BL_INLINE BLMutex() noexcept {}
++
++  BL_INLINE void lock() noexcept {}
++  BL_INLINE bool try_lock() noexcept { return true; }
++  BL_INLINE void unlock() noexcept {}
+ #else
+   pthread_mutex_t handle;
+ 
+@@ -154,6 +166,16 @@ public:
+   BL_INLINE void lock_shared() noexcept { AcquireSRWLockShared(&handle); }
+   BL_INLINE void try_lock_shared() noexcept { TryAcquireSRWLockShared(&handle); }
+   BL_INLINE void unlock_shared() noexcept { ReleaseSRWLockShared(&handle); }
++#elif defined(BL_NO_THREADS)
++  BL_INLINE BLSharedMutex() noexcept {}
++
++  BL_INLINE void lock() noexcept {}
++  BL_INLINE bool try_lock() noexcept { return true; }
++  BL_INLINE void unlock() noexcept {}
++
++  BL_INLINE void lock_shared() noexcept {}
++  BL_INLINE bool try_lock_shared() noexcept { return true; }
++  BL_INLINE void unlock_shared() noexcept {}
+ #else
+   pthread_rwlock_t handle;
+ 
+diff --git a/blend2d/threading/thread.cpp b/blend2d/threading/thread.cpp
+index 5997f54..e798b3d 100644
+--- a/blend2d/threading/thread.cpp
++++ b/blend2d/threading/thread.cpp
+@@ -14,7 +14,7 @@
+ 
+ #ifdef _WIN32
+   #include <process.h>
+-#else
++#elif !defined(BL_NO_THREADS)
+   #include <pthread.h>
+ #endif
+ 
+@@ -55,7 +55,7 @@ public:
+     uint32_t flags;
+   };
+ 
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(BL_NO_THREADS)
+   intptr_t _handle;
+ #else
+   pthread_t _handle;
+@@ -426,6 +426,17 @@ BLResult BL_CDECL bl_thread_create(BLThread** thread_out, const BLThreadAttribut
+   }
+ }
+ 
++#elif defined(BL_NO_THREADS)
++
++// bl::Thread - Single-threaded WebAssembly Implementation
++// =======================================================
++
++BLResult BL_CDECL bl_thread_create(BLThread** thread_out, const BLThreadAttributes* attributes, BLThreadFunc exit_func, void* exit_data) noexcept {
++  bl_unused(attributes, exit_func, exit_data);
++  *thread_out = nullptr;
++  return bl_make_error(BL_ERROR_NOT_IMPLEMENTED);
++}
++
+ #else
+ 
+ // bl::Thread - POSIX Implementation

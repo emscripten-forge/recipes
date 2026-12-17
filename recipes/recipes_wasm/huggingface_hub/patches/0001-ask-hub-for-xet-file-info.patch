@@ -1,0 +1,31 @@
+diff --git a/src/huggingface_hub/file_download.py b/src/huggingface_hub/file_download.py
+index ddf4ee69b5..497104d70f 100644
+--- a/src/huggingface_hub/file_download.py
++++ b/src/huggingface_hub/file_download.py
+@@ -1698,6 +1698,9 @@ def get_hf_file_metadata(
+         headers=headers,
+     )
+     hf_headers["Accept-Encoding"] = "identity"  # prevent any compression => we want to know the real size of the file
++    # For Xet files, ask the Hub for file info (200) instead of a 302 to the CDN: browsers (Pyodide) never expose
++    # the headers of an intermediate redirect, so X-Repo-Commit would be lost. Ignored for non-Xet files.
++    hf_headers.setdefault("Accept", "application/vnd.xet-fileinfo+json")
+ 
+     # Retrieve metadata
+     response = _httpx2_follow_hub_redirects_with_backoff(
+diff --git a/tests/test_file_download.py b/tests/test_file_download.py
+index bc17535b83..c669faf30c 100644
+--- a/tests/test_file_download.py
++++ b/tests/test_file_download.py
+@@ -676,7 +676,11 @@ def test_get_hf_file_metadata_from_a_lfs_file(self) -> None:
+         url = hf_hub_url("gpt2", filename="tf_model.h5")
+         metadata = get_hf_file_metadata(url)
+ 
+-        assert "xethub.hf.co" in metadata.location or "cdn.hf.co" in metadata.location  # Redirection
++        # Xet file info is returned directly (no redirect to the CDN), with all metadata headers.
++        # See https://github.com/huggingface/huggingface_hub/issues/5563 (browsers never expose a 302's headers).
++        assert metadata.location == url
++        assert metadata.commit_hash is not None
++        assert metadata.xet_file_data is not None
+         assert metadata.size == 497933648  # Size of LFS file, not pointer
+ 
+     def test_file_consistency_check_fails_regular_file(self):
