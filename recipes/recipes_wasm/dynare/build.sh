@@ -46,10 +46,26 @@ em++ -shared -fPIC -fwasm-exceptions -O2 *.o cxxshim/*.o -o dynare_preprocessor.
 
 popd
 
+MEX_DEFS=(-DOCTAVE_MEX_FILE '-DMEXEXT=".mex"' -DMX_HAS_INTERLEAVED_COMPLEX=1 -DOCTAVE_MEX_SOVERSION=1)
+mkdir -p mex_build
+pushd mex_build
+for f in matlab_mex.F08 blas.F08 lapack.F08 mjdgges/mjdgges.f08; do
+    $FC $FFLAGS $FPICFLAGS $FINTRINSIC_MODS -cpp -O2 "${MEX_DEFS[@]}" -c "../mex/sources/$f"
+done
+for f in octave_interleaved.c octave_mex_soversion.c; do
+    emcc -O2 -fPIC "${MEX_DEFS[@]}" -c "../mex/sources/$f"
+done
+emcc -O2 -fPIC "${MEX_DEFS[@]}" -I"$OCTAVE_INC/octave" -c "$RECIPE_DIR/fortran_mex_shim.c"
+OCTAVE_LIBDIR=$(echo "$PREFIX"/lib/octave/[0-9]*)
+emcc -shared -fPIC -O2 *.o -L"$PREFIX/lib" -llapack -lblas -lflang_rt.runtime \
+    -L"$OCTAVE_LIBDIR" -loctmex -Wl,-rpath,"\$ORIGIN/../../../octave/$(basename "$OCTAVE_LIBDIR")" -o mjdgges.mex
+popd
+
 mkdir -p "$DYNARE_ROOT/mex/octave"
 cp -r matlab "$DYNARE_ROOT/"
 rm "$DYNARE_ROOT/matlab/dynare_version.m.in"
 sed "s/@PACKAGE_VERSION@/${PKG_VERSION}/" matlab/dynare_version.m.in > "$DYNARE_ROOT/matlab/dynare_version.m"
 cp preprocessor/src/dynare_preprocessor.oct "$DYNARE_ROOT/mex/octave/"
+cp mex_build/mjdgges.mex "$DYNARE_ROOT/mex/octave/"
 mkdir -p "$DYNARE_ROOT/contrib/ms-sbvar/TZcode"
 cp -r contrib/ms-sbvar/TZcode/MatlabFiles "$DYNARE_ROOT/contrib/ms-sbvar/TZcode/"
