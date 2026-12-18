@@ -1,0 +1,59 @@
+context:
+  name: x264
+  version: '0.164'
+  commit: c24e06c2e184345ceb33eb20a15d1024d9fd3497
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  # x264 has no releases with a version-tagged archive; pin a commit instead.
+  git: https://github.com/mirror/x264.git
+  rev: ${{ commit }}
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - make
+
+tests:
+- package_contents:
+    files:
+    - include/x264.h
+    - include/x264_config.h
+    - lib/libx264.a
+    - lib/pkgconfig/x264.pc
+- script:
+  - build_tests.sh
+  requirements:
+    build:
+    - ${{ compiler('c') }}
+    - nodejs
+  files:
+    recipe:
+    - build_tests.sh
+    - test_x264.c
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://www.videolan.org/developers/x264.html
+  repository: https://code.videolan.org/videolan/x264
+  license: GPL-2.0-or-later
+  license_file: COPYING
+  summary: A free software library and application for encoding video streams into the H.264/MPEG-4 AVC format
+  description: |
+    x264 is a free software library and application for encoding video streams
+    into the H.264/MPEG-4 AVC format. This package provides the static library
+    (8 bit depth, no assembly optimizations, no CLI, no threading).
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
