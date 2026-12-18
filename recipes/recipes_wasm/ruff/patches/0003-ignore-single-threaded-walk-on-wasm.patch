@@ -1,0 +1,43 @@
+diff --git a/src/walk.rs b/src/walk.rs
+index f04f53a..5635901 100644
+--- a/src/walk.rs
++++ b/src/walk.rs
+@@ -1450,7 +1450,7 @@ impl WalkParallel {
+     /// synchronization. Then, once traversal is complete, all of the results
+     /// can be merged together into a single data structure.
+     pub fn visit(mut self, builder: &mut dyn ParallelVisitorBuilder<'_>) {
+-        let threads = self.threads();
++        let threads = if cfg!(target_family = "wasm") { 1 } else { self.threads() };
+         let mut stack = vec![];
+         {
+             let mut visitor = builder.build();
+@@ -1523,15 +1523,21 @@ impl WalkParallel {
+                 filter: self.filter.clone(),
+             })
+             .collect();
+-        std::thread::scope(|s| {
+-            let handles: Vec<_> = workers
+-                .into_iter()
+-                .map(|worker| s.spawn(|| worker.run()))
+-                .collect();
+-            for handle in handles {
+-                handle.join().unwrap();
++        if cfg!(target_family = "wasm") {
++            for worker in workers {
++                worker.run();
+             }
+-        });
++        } else {
++            std::thread::scope(|s| {
++                let handles: Vec<_> = workers
++                    .into_iter()
++                    .map(|worker| s.spawn(|| worker.run()))
++                    .collect();
++                for handle in handles {
++                    handle.join().unwrap();
++                }
++            });
++        }
+     }
+ 
+     fn threads(&self) -> usize {

@@ -1,0 +1,64 @@
+context:
+  name: ruff
+  version: 0.17.7
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/astral-sh/ruff/releases/download/${{ version }}/source.tar.gz
+    sha256: a42f7cdea5891c4aaccdfb56c586a7ad0cbc06f8e7993fefddddc52826f5adef
+    patches:
+      - patches/0001-wasm-cli.patch
+      - patches/0002-workspace-vendor-ignore.patch
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ compiler("c") }}
+    - rust-nightly
+    - patch
+
+tests:
+  - package_contents:
+      files:
+        - bin/ruff.js
+        - bin/ruff.wasm
+  - script: |
+      OUTPUT=$(run_modularized $PREFIX/bin/ruff.js --version)
+      if [[ "$OUTPUT" != "ruff ${{ version }}" ]]; then
+        echo "Unexpected output: $OUTPUT"
+        exit 1
+      fi
+    requirements:
+      build:
+        - run_modularized
+  - script: cockle-tester
+    files:
+      recipe:
+        - test_ruff.mjs
+    requirements:
+      build:
+        - cockle-tester
+      run:
+        - cockle_fs
+        - coreutils
+  - script: generic-testing
+    requirements:
+      build:
+        - generic-testing
+
+about:
+  license: MIT
+  license_file: LICENSE
+  summary: An extremely fast Python linter and code formatter
+  homepage: https://github.com/astral-sh/ruff
+  repository: https://github.com/astral-sh/ruff
+
+extra:
+  recipe-maintainers:
+    - Alex-PLACET
