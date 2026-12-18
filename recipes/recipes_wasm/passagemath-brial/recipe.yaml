@@ -1,0 +1,88 @@
+context:
+  version: 10.8.17
+
+package:
+  name: passagemath-brial
+  version: ${{ version }}
+
+source:
+- url: https://pypi.org/packages/source/p/passagemath-brial/passagemath_brial-${{ version }}.tar.gz
+  sha256: a83ee7cf3e25c9869f65e1f6decfcc4443ae475872a9518c9ef3453c01092e15
+
+build:
+  script: |
+    export CPPFLAGS="-I$PREFIX/include"
+    ${{ PYTHON }} -m pip install .
+  number: 0
+
+requirements:
+  build:
+  - python
+  - crossenv >=1.2
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("c") }}
+  - ${{ compiler("cxx") }}
+  - pip
+  - passagemath-setup
+  - passagemath-environment
+  - cython<3.3
+  - cysignals
+  - pkgconfig
+  - numpy
+  - passagemath-abi == ${{ version }}
+  host:
+  - python-dev
+  - python
+  - gmp-static
+  - libboost-headers
+  - libbrial-static
+  - libpng-static
+  - libzlib-static
+  - m4ri-static
+  - numpy
+  - cysignals
+  - passagemath-categories
+  run:
+  - python
+  - cysignals
+  - passagemath-categories
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('libbrial-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('libpng-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible("libzlib-static", lower_bound="x.x", upper_bound="x.x") }}
+  - ${{ pin_compatible('m4ri-static', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_passagemath_brial.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+    - passagemath-modules
+    - passagemath-repl
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: GPL-2.0-or-later
+  license_file: README.rst
+  summary: 'passagemath: Boolean Ring Algebra with BRiAl'
+  description: |
+    Distribution of a part of the Sage library.
+    It provides a Boolean Ring Algebra implementation using binary decision
+    diagrams, implemented by the BRiAl library, the successor to PolyBoRi.
+
+extra:
+  emscripten_tests:
+    python:
+      pytest_files:
+      - test_passagemath_brial.py
+  recipe-maintainers:
+  - mkoeppe
