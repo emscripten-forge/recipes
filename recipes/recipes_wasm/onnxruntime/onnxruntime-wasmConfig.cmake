@@ -58,6 +58,7 @@ if(NOT TARGET onnxruntime::onnxruntime_webassembly)
             INTERFACE_LINK_OPTIONS
                 -msimd128
                 ${_ORT_WEBGPU_LINK_OPTION}
+                -sJSPI=1
                 -sALLOW_MEMORY_GROWTH=1
                 -sINITIAL_MEMORY=64MB
                 -sEXIT_RUNTIME=1

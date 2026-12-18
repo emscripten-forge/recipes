@@ -37,6 +37,10 @@ emmake make
 echo "Running test for onnxruntime-wasm..."
 node test_ort.js
 
+echo "Running WebGPU inference test..."
+playwright install chromium
+python ../tests/webgpu_browser_test.py
+
 cd ..
 
 echo "=========================================="

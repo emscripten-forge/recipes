@@ -1,0 +1,44 @@
+--- a/cmake/onnxruntime_providers_webgpu.cmake
++++ b/cmake/onnxruntime_providers_webgpu.cmake
+@@ -216,7 +216,11 @@
+     # target "emdawnwebgpu_cpp" is created by Dawn. When it is linked to onnxruntime_providers_webgpu as "PUBLIC"
+     # dependency, a few build/link flags will be set automatically to make sure emscripten can generate correct
+     # WebAssembly/JavaScript code for WebGPU support.
+-    target_link_libraries(onnxruntime_providers_webgpu PUBLIC emdawnwebgpu_cpp)
++    if (onnxruntime_ENABLE_PYTHON)
++      target_link_libraries(onnxruntime_providers_webgpu PUBLIC emdawnwebgpu_c_include)
++    else()
++      target_link_libraries(onnxruntime_providers_webgpu PUBLIC emdawnwebgpu_cpp)
++    endif()
+ 
+     # We need to manually add the Dawn include directories so that generated Emscripten WebGPU
+     # headers (e.g. webgpu_enum_class_bitmasks.h) are found at compile time.
+--- a/onnxruntime/python/onnxruntime_pybind_module.cc
++++ b/onnxruntime/python/onnxruntime_pybind_module.cc
+@@ -45,7 +45,7 @@
+   if (!status.IsOK()) return status;
+ 
+   // Keep the ort_env alive, don't free it. It's ok to leak the memory.
+-#if !defined(__APPLE__) && !defined(ORT_MINIMAL_BUILD)
++#if !defined(__APPLE__) && !defined(__EMSCRIPTEN__) && !defined(ORT_MINIMAL_BUILD)
+   if (!InitProvidersSharedLibrary()) {
+     const logging::Logger& default_logger = ort_env->GetLoggingManager()->DefaultLogger();
+     LOGS(default_logger, WARNING) << "Init provider bridge failed.";
+--- a/onnxruntime/core/session/plugin_ep/ep_factory_webgpu.cc
++++ b/onnxruntime/core/session/plugin_ep/ep_factory_webgpu.cc
+@@ -71,6 +71,7 @@
+                                                      const OrtSessionOptions* session_options,
+                                                      const OrtLogger* session_logger,
+                                                      std::unique_ptr<IExecutionProvider>* ep) noexcept {
++  API_IMPL_BEGIN
+   *ep = nullptr;
+ 
+   if (num_devices != 1) {
+@@ -102,6 +103,7 @@
+   (*ep)->SetLogger(session_logger->ToInternal());
+ 
+   return nullptr;
++  API_IMPL_END
+ }
+ 
+ OrtStatus* WebGpuEpFactory::CreateDataTransfer(_Outptr_result_maybenull_ OrtDataTransferImpl** data_transfer) noexcept {
