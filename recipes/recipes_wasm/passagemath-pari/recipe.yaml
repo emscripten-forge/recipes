@@ -1,0 +1,101 @@
+context:
+  version: 10.8.15
+
+package:
+  name: passagemath-pari
+  version: ${{ version }}
+
+source:
+- url: https://pypi.org/packages/source/p/passagemath-pari/passagemath_pari-${{ version }}.tar.gz
+  sha256: 283bff688cbe67a072d9f1c4c34a013945eea7e1ddb00860d6e6f7273eaabe05
+
+build:
+  script: |
+    export LDFLAGS="$LDFLAGS -Wl,--allow-multiple-definition"
+    export PARI_SHARE="${PREFIX}/share/pari"
+    ${{ PYTHON }} -m pip install .
+  number: 0
+
+requirements:
+  build:
+  - python
+  - crossenv >=1.2
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("c") }}
+  - ${{ compiler("cxx") }}
+  - pari  # Use conda-forge pari gphelp during build
+  - pip
+  - passagemath-setup
+  - passagemath-environment
+  - cython<3.3
+  - cysignals
+  - pkgconfig
+  - numpy
+  - passagemath-abi == ${{ version }}
+  host:
+  - python-dev
+  - python
+  - gmp-static
+  - mpfr-static
+  - mpc-static
+  - givaro-static
+  - gsl-static
+  - libflint-static
+  - ncurses-static
+  - ntl-static
+  - pari-static
+  - readline-static
+  - numpy
+  - cysignals
+  - memory-allocator
+  - mpmath
+  - passagemath-categories
+  - passagemath-flint
+  - passagemath-modules
+  run:
+  - python
+  - conway-polynomials
+  - cysignals
+  - memory-allocator
+  - passagemath-categories
+  - passagemath-environment
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('readline-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('ncurses-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('pari-static', lower_bound='x', upper_bound='x') }}
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_passagemath_pari.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+    - passagemath-modules
+    - passagemath-repl
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: GPL-2.0-or-later
+  license_file: README.rst
+  summary: 'passagemath: Computational Number Theory with PARI/GP'
+  description: |
+    Distribution of a part of the Sage library.
+    It provides modules that depend on PARI/GP, the computer algebra
+    system designed for fast computations in number theory: factorizations,
+    algebraic number theory, elliptic curves, modular forms, L-functions...
+
+extra:
+  emscripten_tests:
+    python:
+      pytest_files:
+      - test_passagemath_pari.py
+  recipe-maintainers:
+  - mkoeppe
