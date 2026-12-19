@@ -1,0 +1,66 @@
+context:
+  name: av
+  version: 19.1.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/a/av/av-${{ version }}.tar.gz
+  sha256: ad3b5d28670c1fe1ea8d4754f723ed9a05748fc882ff1af41455c9c76e6262b8
+
+build:
+  number: 0
+  script: ${{ PYTHON }} -m pip install . --no-build-isolation ${{ PIP_ARGS }}
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/*.pyi'
+    - '**/test_*.py'
+
+requirements:
+  build:
+  - ${{ compiler("c") }}
+  - cross-python_${{ target_platform }}
+  - python
+  - pip
+  - pkg-config
+  - setuptools >=78.0
+  - cython >=3.3.0,<4
+  host:
+  - python-dev
+  - ffmpeg-static >=8.1.4
+  - libaom-static
+  - x264-static
+  - libvpx-static
+  - libwebp-static
+  - libopus-static
+  - libvorbis-static
+  - libogg-static
+  run:
+  - python
+  - numpy
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_av.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://pyav.basswood.io
+  repository: https://github.com/PyAV-Org/PyAV
+  license: BSD-3-Clause
+  license_file: LICENSE.txt
+  summary: Pythonic bindings for FFmpeg's libraries
