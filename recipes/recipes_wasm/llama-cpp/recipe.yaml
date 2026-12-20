@@ -1,0 +1,73 @@
+context:
+  name: llama-cpp
+  version: 1.2.0
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/ggml-org/llama.cpp/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 37b7738ab4410424bc0534720c39b9cfd0157f2ee99f971b2428f512c386f895
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+  host:
+  - ggml-static ==1.3.0
+  run:
+  - ggml-static ==1.3.0
+
+tests:
+- package_contents:
+    include:
+    - llama.h
+    - llama-cpp.h
+    lib:
+    - libllama.a
+    files:
+    - lib/cmake/llama/llama-config.cmake
+    - lib/pkgconfig/llama.pc
+
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
+
+- script:
+  - bash build_tests.sh
+  requirements:
+    build:
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+    - nodejs >=25
+  files:
+    recipe:
+    - build_tests.sh
+    - tests/
+    source:
+    - models/ggml-vocab-llama-spm.gguf
+
+about:
+  homepage: https://github.com/ggml-org/llama.cpp
+  license: MIT
+  license_family: MIT
+  license_file: LICENSE
+  summary: LLM inference in C/C++, built on ggml with the CPU and WebGPU backends
+  description: |
+    llama.cpp runs large language models stored as GGUF files. This package
+    provides the static libllama library, built against the ggml-static package.
+  documentation: https://github.com/ggml-org/llama.cpp/tree/master/docs
+  repository: https://github.com/ggml-org/llama.cpp
+
+extra:
+  recipe-maintainers:
+  - arjxn-py
