@@ -9,7 +9,7 @@ emconfigure ./configure \
     --with-gmp=$PREFIX \
     --with-mpfr=$PREFIX \
     --disable-dependency-tracking \
-    --disable-shared \
+    --enable-shared \
     --host="${HOST}" \
     --disable-assembly \
     --disable-pthread
