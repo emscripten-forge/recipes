@@ -2,7 +2,7 @@ context:
   version: 2.0.0
   llvm_version: 23.1.2
 
-package:
+recipe:
   name: cppinterop
   version: ${{ version }}
 
@@ -11,35 +11,72 @@ source:
   sha256: 59c1118a02edd1b1a69b5ea2f223b849bc5f1cb51abec40930d33f432f7f1260
 
 build:
-  number: 2
-  script: build.sh
+  number: 3
 
-requirements:
-  build:
-  - ${{ compiler("c") }}
-  - ${{ compiler("cxx") }}
-  - cmake >=4.3.3,<4.4
-  - ninja
-  - cppinterop-tblgen ==${{ version }}
-  host:
-  - llvm-static ==${{ llvm_version }}[build_number='>=5']
-  - clangdev-static ==${{ llvm_version }}[build_number='>=6']
-  - clang-interpreter-static ==${{ llvm_version }}[build_number='>=6']
-  - lld-static ==${{ llvm_version }}
-  run_exports:
-  - ${{ pin_subpackage('cppinterop', upper_bound='x.x') }}
-  run_constraints:
-  - llvm-static ==${{ llvm_version }}
-  - clangdev-static ==${{ llvm_version }}
-  - clang-interpreter-static ==${{ llvm_version }}
+outputs:
+  - package:
+      name: cppinterop-shared
+    build:
+      script:
+        file: build.sh
+        env:
+          BUILD_SHARED: "ON"
+    requirements:
+      build:
+        - ${{ compiler("c") }}
+        - ${{ compiler("cxx") }}
+        - cmake >=4.3.3,<4.4
+        - ninja
+        - cppinterop-tblgen ==${{ version }}
+      host:
+        - llvm-static ==${{ llvm_version }}[build_number='>=5']
+        - clangdev-static ==${{ llvm_version }}[build_number='>=6']
+        - clang-interpreter-static ==${{ llvm_version }}[build_number='>=6']
+        - lld-static ==${{ llvm_version }}
+      run_exports:
+        - ${{ pin_subpackage('cppinterop-shared', upper_bound='x.x') }}
+      run_constraints:
+        - llvm-static ==${{ llvm_version }}
+        - clangdev-static ==${{ llvm_version }}
+        - clang-interpreter-static ==${{ llvm_version }}
+    tests:
+      - package_contents:
+          files:
+            exists:
+              - include/CppInterOp/CppInterOp.h
+              - lib/cmake/CppInterOp/CppInterOpConfig.cmake
+              - lib/libclangCppInterOp.so
 
-tests:
-- package_contents:
-    files:
-      exists:
-      - include/CppInterOp/CppInterOp.h
-      - lib/cmake/CppInterOp/CppInterOpConfig.cmake
-      - lib/libclangCppInterOp.so
+  - package:
+      name: cppinterop-static
+    build:
+      script:
+        file: build.sh
+        env:
+          BUILD_SHARED: "OFF"
+    requirements:
+      build:
+        - ${{ compiler("c") }}
+        - ${{ compiler("cxx") }}
+        - cmake >=4.3.3,<4.4
+        - ninja
+        - cppinterop-tblgen ==${{ version }}
+      host:
+        - llvm-static ==${{ llvm_version }}[build_number='>=5']
+        - clangdev-static ==${{ llvm_version }}[build_number='>=6']
+        - clang-interpreter-static ==${{ llvm_version }}[build_number='>=6']
+        - lld-static ==${{ llvm_version }}
+      run_constraints:
+        - llvm-static ==${{ llvm_version }}
+        - clangdev-static ==${{ llvm_version }}
+        - clang-interpreter-static ==${{ llvm_version }}
+    tests:
+      - package_contents:
+          files:
+            exists:
+              - include/CppInterOp/CppInterOp.h
+              - lib/cmake/CppInterOp/CppInterOpConfig.cmake
+              - lib/libclangCppInterOp.a
 
 about:
   license: Apache-2.0 WITH LLVM-exception
@@ -53,7 +90,7 @@ extra:
       emscripten-wasm32: true
       emscripten-wasm64: true
   recipe-maintainers:
-  - alexander-penev
-  - vgvassilev
-  - mcbarton
-  - anutosh491
+    - alexander-penev
+    - vgvassilev
+    - mcbarton
+    - anutosh491
