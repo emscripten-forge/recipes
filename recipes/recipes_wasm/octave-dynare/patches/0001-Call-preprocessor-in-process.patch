@@ -1,0 +1,22 @@
+--- a/matlab/dynare.m	2026-12-14 04:04:00
++++ b/matlab/dynare.m	2026-12-14 04:04:13
+@@ -253,7 +253,18 @@
+ end
+ 
+ pTic = tic;
+-if preprocessoroutput
++if exist('dynare_preprocessor', 'file') == 3
++    % Preprocessor built as an .oct function (no system() in WebAssembly)
++    preprocessor_args = [{fname, ['mexext=' mexext], ['matlabroot=' matlabroot]}, varargin];
++    if preprocessoroutput
++        status = dynare_preprocessor(preprocessor_args{:});
++    else
++        result = evalc('status = dynare_preprocessor(preprocessor_args{:});');
++        if status ~= 0
++            disp(result)
++        end
++    end
++elseif preprocessoroutput
+     status = system(command); %immediately flush output
+ else
+     [status, result] = system(command); %save output for output in case of failure

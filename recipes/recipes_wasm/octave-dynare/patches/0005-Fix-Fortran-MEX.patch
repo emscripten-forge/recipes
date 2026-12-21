@@ -1,0 +1,166 @@
+--- a/mex/sources/matlab_mex.F08	2026-12-16 02:20:18
++++ b/mex/sources/matlab_mex.F08	2026-12-16 02:20:33
+@@ -305,7 +305,7 @@
+      pure logical(c_bool) function mxIsClass_internal(pm, classname) bind(c, name="mxIsClass"//API_VER)
+        use iso_c_binding
+        type(c_ptr), intent(in), value :: pm
+-       character(c_char), dimension(*), intent(in) :: classname
++       type(c_ptr), intent(in), value :: classname
+      end function mxIsClass_internal
+ 
+      ! Structure
+@@ -328,7 +328,7 @@
+        import :: mwIndex
+        type(c_ptr), intent(in), value :: pm
+        integer(mwIndex), intent(in), value :: index
+-       character(c_char), dimension(*), intent(in) :: fieldname
++       type(c_ptr), intent(in), value :: fieldname
+      end function mxGetField_internal
+ 
+      subroutine mxSetField_internal(pm, index, fieldname, pvalue) bind(c, name="mxSetField"//API_VER)
+@@ -337,7 +337,7 @@
+        type(c_ptr), intent(in), value :: pm
+        type(c_ptr), intent(in), value :: pvalue
+        integer(mwIndex), intent(in), value :: index
+-       character(c_char), dimension(*), intent(in) :: fieldname
++       type(c_ptr), intent(in), value :: fieldname
+      end subroutine mxSetField_internal
+ 
+      pure integer(c_int) function mxGetNumberOfFields(pm) bind(c, name="mxGetNumberOfFields"//API_VER)
+@@ -452,7 +452,9 @@
+   pure logical(c_bool) function mxIsClass(pm, classname)
+     type(c_ptr), intent(in) :: pm
+     character(kind=c_char, len=*), intent(in) :: classname
+-    mxIsclass = mxIsclass_internal(pm, classname // c_null_char)
++    character(kind=c_char, len=len(classname)+1), target :: classname_c
++    classname_c = classname // c_null_char
++    mxIsclass = mxIsclass_internal(pm, c_loc(classname_c))
+   end function mxIsClass
+ 
+   type(c_ptr) function mxCreateStructMatrix(m, n, fieldnames)
+@@ -473,7 +475,9 @@
+     type(c_ptr), intent(in) :: pm
+     integer(mwIndex), intent(in) :: index
+     character(kind=c_char, len=*), intent(in) :: fieldname
+-    mxGetField = mxGetField_internal(pm, index-1, fieldname // c_null_char)
++    character(kind=c_char, len=len(fieldname)+1), target :: fieldname_c
++    fieldname_c = fieldname // c_null_char
++    mxGetField = mxGetField_internal(pm, index-1, c_loc(fieldname_c))
+   end function mxGetField
+ 
+   subroutine mxSetField(pm, index, fieldname, pvalue)
+@@ -481,7 +485,9 @@
+        type(c_ptr), intent(in) :: pvalue
+        integer(mwIndex), intent(in) :: index
+        character(kind=c_char, len=*), intent(in) :: fieldname
+-       call mxSetField_internal(pm, index-1, fieldname // c_null_char, pvalue)
++       character(kind=c_char, len=len(fieldname)+1), target :: fieldname_c
++       fieldname_c = fieldname // c_null_char
++       call mxSetField_internal(pm, index-1, c_loc(fieldname_c), pvalue)
+   end subroutine mxSetField
+ 
+   pure type(c_ptr) function mxGetCell(pm, index)
+@@ -525,7 +531,7 @@
+        use iso_c_binding
+        integer(c_int), intent(in), value :: nlhs, nrhs
+        type(c_ptr), dimension(*), intent(in) :: plhs, prhs
+-       character(c_char), dimension(*), intent(in) :: functionName
++       type(c_ptr), intent(in), value :: functionName
+      end function mexCallMATLAB_internal
+ 
+      type(c_ptr) function mexCallMATLABWithTrap_internal(nlhs, plhs, nrhs, prhs, functionName) &
+@@ -533,22 +539,22 @@
+        use iso_c_binding
+        integer(c_int), intent(in), value :: nlhs, nrhs
+        type(c_ptr), dimension(*), intent(in) :: plhs, prhs
+-       character(c_char), dimension(*), intent(in) :: functionName
++       type(c_ptr), intent(in), value :: functionName
+      end function mexCallMATLABWithTrap_internal
+ 
+      subroutine mexErrMsgTxt_internal(msg) bind(c, name="mexErrMsgTxt"//API_VER)
+        use iso_c_binding
+-       character(c_char), dimension(*), intent(in) :: msg
++       type(c_ptr), intent(in), value :: msg
+      end subroutine mexErrMsgTxt_internal
+ 
+-     subroutine mexErrMsgIdAndTxt_internal(id, msg) bind(c, name="mexErrMsgIdAndTxt"//API_VER)
++     subroutine mexErrMsgIdAndTxt_internal(id, msg) bind(c, name="dynare_mexErrMsgIdAndTxt")
+        use iso_c_binding
+-       character(c_char), dimension(*), intent(in) :: id, msg
++       type(c_ptr), intent(in), value :: id, msg
+      end subroutine mexErrMsgIdAndTxt_internal
+ 
+-     subroutine mexPrintf_internal(message) bind(c, name="mexPrintf"//API_VER)
++     subroutine mexPrintf_internal(message) bind(c, name="dynare_mexPrintf")
+        use iso_c_binding
+-       character(c_char), dimension(*), intent(in) :: message
++       type(c_ptr), intent(in), value :: message
+      end subroutine mexPrintf_internal
+   end interface
+ contains
+@@ -558,34 +564,48 @@
+     integer(c_int), intent(in) :: nlhs, nrhs
+     type(c_ptr), dimension(*), intent(in) :: plhs, prhs
+     character(kind=c_char, len=*), intent(in) :: functionName
+-    mexCallMATLAB = mexCallMATLAB_internal(nlhs, plhs, nrhs, prhs, functionName // c_null_char)
++    character(kind=c_char, len=len(functionName)+1), target :: functionName_c
++    functionName_c = functionName // c_null_char
++    mexCallMATLAB = mexCallMATLAB_internal(nlhs, plhs, nrhs, prhs, c_loc(functionName_c))
+   end function mexCallMATLAB
+ 
+   type(c_ptr) function mexCallMATLABWithTrap(nlhs, plhs, nrhs, prhs, functionName)
+     integer(c_int), intent(in) :: nlhs, nrhs
+     type(c_ptr), dimension(*), intent(in) :: plhs, prhs
+     character(kind=c_char, len=*), intent(in) :: functionName
+-    mexCallMATLABWithTrap = mexCallMATLABWithTrap_internal(nlhs, plhs, nrhs, prhs, functionName // c_null_char)
++    character(kind=c_char, len=len(functionName)+1), target :: functionName_c
++    functionName_c = functionName // c_null_char
++    mexCallMATLABWithTrap = mexCallMATLABWithTrap_internal(nlhs, plhs, nrhs, prhs, c_loc(functionName_c))
+   end function mexCallMATLABWithTrap
+ 
+   subroutine mexErrMsgTxt(msg)
+     character(kind=c_char, len=*), intent(in) :: msg
+-    call mexErrMsgTxt_internal(msg // c_null_char)
++    character(kind=c_char, len=len(msg)+1), target :: msg_c
++    msg_c = msg // c_null_char
++    call mexErrMsgTxt_internal(c_loc(msg_c))
+   end subroutine mexErrMsgTxt
+ 
+   subroutine mexErrMsgIdAndTxt(id, msg)
+     character(kind=c_char, len=*), intent(in) :: id, msg
+-    call mexErrMsgIdAndTxt_internal(id // c_null_char, msg // c_null_char)
++    character(kind=c_char, len=len(id)+1), target :: id_c
++    character(kind=c_char, len=len(msg)+1), target :: msg_c
++    id_c = id // c_null_char
++    msg_c = msg // c_null_char
++    call mexErrMsgIdAndTxt_internal(c_loc(id_c), c_loc(msg_c))
+   end subroutine mexErrMsgIdAndTxt
+ 
+   subroutine mexPrintf(message)
+     character(kind=c_char, len=*), intent(in) :: message
+-    call mexPrintf_internal(message // c_null_char)
++    character(kind=c_char, len=len(message)+1), target :: message_c
++    message_c = message // c_null_char
++    call mexPrintf_internal(c_loc(message_c))
+   end subroutine mexPrintf
+ 
+   ! Same as mexPrintf(), but trims trailing whitespace, and adds a new line
+   subroutine mexPrintf_trim_newline(message)
+     character(kind=c_char, len=*), intent(in) :: message
+-    call mexPrintf_internal(trim(message) // new_line(message) // c_null_char)
++    character(kind=c_char, len=len_trim(message)+2), target :: message_c
++    message_c = trim(message) // new_line(message) // c_null_char
++    call mexPrintf_internal(c_loc(message_c))
+   end subroutine mexPrintf_trim_newline
+ end module matlab_mex
+--- a/mex/sources/mjdgges/mjdgges.f08	2026-12-16 02:25:50
++++ b/mex/sources/mjdgges/mjdgges.f08	2026-12-16 02:25:50
+@@ -50,7 +50,7 @@
+   end function select_fct
+ end module select_fct_mod
+ 
+-subroutine mexFunction(nlhs, plhs, nrhs, prhs) bind(c, name='mexFunction')
++subroutine mexFunction(nlhs, plhs, nrhs, prhs) bind(c, name='dynare_fortran_mexFunction')
+   use iso_fortran_env
+   use iso_c_binding
+   use select_fct_mod
