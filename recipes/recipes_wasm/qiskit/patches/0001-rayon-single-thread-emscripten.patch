@@ -1,0 +1,42 @@
+diff --git a/crates/pyext/Cargo.toml b/crates/pyext/Cargo.toml
+index b7b50fc..b618bae 100644
+--- a/crates/pyext/Cargo.toml
++++ b/crates/pyext/Cargo.toml
+@@ -45,3 +45,6 @@ qiskit-util.workspace = true
+ qiskit-quantum-info = { workspace = true, features = ["python"] }
+ qiskit-synthesis.workspace = true
+ mimalloc = { workspace = true, optional = true, features = ["local_dynamic_tls"] }
++
++[target.'cfg(target_os = "emscripten")'.dependencies]
++rayon.workspace = true
+diff --git a/crates/pyext/src/lib.rs b/crates/pyext/src/lib.rs
+index 0602383..4c3a3dc 100644
+--- a/crates/pyext/src/lib.rs
++++ b/crates/pyext/src/lib.rs
+@@ -38,6 +38,8 @@ where
+ #[rustfmt::skip]
+ #[pymodule]
+ fn _accelerate(m: &Bound<PyModule>) -> PyResult<()> {
++    #[cfg(target_os = "emscripten")]
++    setup_rayon_for_emscripten();
+     add_submodule(m, capi::capi_mod, "capi")?;
+     add_submodule(m, passmanager::passmanager_mod, "passmanager")?;
+     add_submodule(m, ::qiskit_transpiler::passes::alap_schedule_analysis_mod, "alap_schedule_analysis")?;
+@@ -115,3 +117,17 @@ fn _accelerate(m: &Bound<PyModule>) -> PyResult<()> {
+     add_submodule(m, ::qiskit_transpiler::passes::convert_to_pauli_rotations_mod, "convert_to_pauli_rotations")?;
+     Ok(())
+ }
++
++#[cfg(target_os = "emscripten")]
++static EMSCRIPTEN_INIT: std::sync::Once = std::sync::Once::new();
++
++#[cfg(target_os = "emscripten")]
++fn setup_rayon_for_emscripten() {
++    EMSCRIPTEN_INIT.call_once(|| {
++        rayon::ThreadPoolBuilder::new()
++            .num_threads(1)
++            .use_current_thread()
++            .build_global()
++            .expect("failed to set up the rayon thread pool for emscripten");
++    });
++}

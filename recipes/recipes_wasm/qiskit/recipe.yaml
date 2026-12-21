@@ -1,0 +1,71 @@
+context:
+  name: qiskit
+  version: 2.6.3
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/q/qiskit/qiskit-${{ version }}.tar.gz
+  sha256: b26ccb9b9749288116a5897d5b8823cff08e23acf32db3c129b272f9359e3104
+  patches:
+  - patches/0001-rayon-single-thread-emscripten.patch
+  - patches/0002-crossterm-no-default-features.patch
+  - patches/0003-faer-without-rayon.patch
+  - patches/0004-run-primitive-jobs-inline-on-emscripten.patch
+
+build:
+  number: 0
+  script: ${PYTHON} -m pip install . ${PIP_ARGS}
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - pip
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("c") }}
+  - setuptools-rust
+  - rust-nightly
+  host:
+  - python-dev
+  run:
+  - python
+  - numpy >=2.0,<3
+  - scipy >=1.14
+  - rustworkx >=0.15.0
+  - dill >=0.3
+  - stevedore >=3.0.0
+  - typing-extensions
+
+tests:
+- script: pytester
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+  files:
+    recipe:
+    - test_qiskit.py
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://www.ibm.com/quantum/qiskit
+  repository: https://github.com/Qiskit/qiskit
+  summary: An open-source SDK for working with quantum computers at the level of extended quantum circuits, operators, and primitives.
+  license: Apache-2.0
+  license_file: LICENSE.txt
+
+extra:
+  recipe-maintainers:
+  - arjxn-py
