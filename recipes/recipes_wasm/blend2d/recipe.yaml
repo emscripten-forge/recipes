@@ -1,0 +1,50 @@
+context:
+  name: blend2d
+  # docling-parse pins this fork of blend2d 0.21.2 (upstream 6dbc2ce + fixes for
+  # blend2d/blend2d#268, #270, #271, #273; proposed in blend2d/blend2d#275)
+  version: "0.21.2"
+  commit: 408cec025e6fc36a7bbd7f641968cc7584600dc5
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  git: https://github.com/PeterStaar-IBM/blend2d.git
+  rev: ${{ commit }}
+  patches:
+  - patches/wasm-no-threads.patch
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - make
+
+tests:
+- package_contents:
+    files:
+    - include/blend2d/blend2d.h
+    - lib/libblend2d.a
+    - lib/cmake/blend2d/blend2d-config.cmake
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://blend2d.com
+  repository: https://github.com/blend2d/blend2d
+  license: Zlib
+  license_family: Other
+  license_file: LICENSE.md
+  summary: 2D vector graphics engine (static, no JIT on wasm)
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

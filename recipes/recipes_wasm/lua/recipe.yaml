@@ -11,12 +11,10 @@ source:
   sha256: 1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce
   patches:
   - luaconf.patch
-
-
 - path: CMakeLists.txt
 
 build:
-  number: 2
+  number: 3
 
 requirements:
   build:
@@ -46,12 +44,24 @@ tests:
   requirements:
     build:
     - run_modularized >= 0.1.2
-
 - script:
     - generic-testing
   requirements:
     build:
     - generic-testing
+- script: |
+    # The commands in the lua-static package are lua and luac.
+    echo '{"packages": {"lua-static": {"modules": {"lua": {}, "luac": {}}}}}' > cockle-config-in.json
+    cockle-tester
+  files:
+    recipe:
+    - test_lua.mjs
+  requirements:
+    build:
+    - cockle-tester
+    run:
+    - cockle_fs
+    - coreutils
 
 about:
   summary: Lua is a powerful, fast, lightweight, embeddable scripting language

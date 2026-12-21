@@ -1,0 +1,58 @@
+context:
+  version: 4.0.8
+
+package:
+  name: utfcpp
+  version: ${{ version }}
+
+source:
+  url: https://github.com/nemtrif/utfcpp/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: f808b26d8c3a59def27fea207182ece77a8930bd121a69f80d328ecf3cfef925
+
+build:
+  number: 0
+  noarch: generic
+  script:
+  - cmake ${CMAKE_ARGS} -S . -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$PREFIX -DUTF8_TESTS=OFF
+    -DUTF8_SAMPLES=OFF -DUTF8_INSTALL=ON
+  - ninja -C build install
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+
+tests:
+- package_contents:
+    files:
+    - include/utf8cpp/utf8.h
+    - include/utf8cpp/utf8/checked.h
+    - share/utf8cpp/cmake/utf8cppConfig.cmake
+- script: target_platform=${{ host_platform }} generic-testing
+  requirements:
+    build:
+    - generic-testing
+- script:
+  - bash build_tests.sh
+  requirements:
+    build:
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+    - nodejs
+  files:
+    recipe:
+    - build_tests.sh
+    - tests/
+
+about:
+  homepage: https://github.com/nemtrif/utfcpp
+  repository: https://github.com/nemtrif/utfcpp
+  license: BSL-1.0
+  license_file: LICENSE
+  summary: UTF-8 with C++ in a Portable Way (header-only)
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

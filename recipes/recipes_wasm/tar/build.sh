@@ -1,9 +1,6 @@
-#!/bin/bash
-set -eo pipefail
+export EMCC_CFLAGS="${EMCC_CFLAGS} -Oz"
 
 export CONFIG_LDFLAGS="\
-    -Os \
-    --minify=0 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
     -sEXPORTED_FUNCTIONS=_main,_raise \
@@ -18,7 +15,6 @@ emconfigure ./configure \
     --disable-acl \
     --disable-nls \
     --without-posix-acls \
-    CFLAGS="$CFLAGS -Os" \
     LDFLAGS="$LDFLAGS $CONFIG_LDFLAGS"
 
 # Emscripten's libc has no initgroups(3). tar only calls it when dropping
