@@ -1,0 +1,23 @@
+--- a/src/iceberg/CMakeLists.txt
++++ b/src/iceberg/CMakeLists.txt
+@@ -169,7 +169,6 @@
+     util/murmurhash3_internal.cc
+     util/property_util.cc
+     util/retry_util.cc
+-    util/scheduled_executor.cc
+     util/snapshot_util.cc
+     util/string_util.cc
+     util/struct_like_set.cc
+@@ -188,6 +187,12 @@
+     view/view_properties.cc
+     view/view_version.cc)
+ 
++# Emscripten builds are single-threaded: the timer std::thread in
++# scheduled_executor.cc emits pthread symbols. Only the REST catalog uses it.
++if(NOT EMSCRIPTEN)
++  list(APPEND ICEBERG_SOURCES util/scheduled_executor.cc)
++endif()
++
+ set(ICEBERG_STATIC_BUILD_INTERFACE_LIBS)
+ set(ICEBERG_SHARED_BUILD_INTERFACE_LIBS)
+ set(ICEBERG_STATIC_INSTALL_INTERFACE_LIBS)
