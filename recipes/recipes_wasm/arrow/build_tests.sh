@@ -55,6 +55,9 @@ if ! is_valid_package "$PACKAGE_TO_TEST"; then
 fi
 
 # Note: Don't use side module flags for tests - we need standalone executables
+# The Emscripten toolchain derives CMAKE_SIZEOF_VOID_P from CMAKE_C_FLAGS, which
+# stays empty for these CXX-only projects: without -m64, ArrowConfig.cmake is
+# rejected on wasm64 and arrow-config.cmake recurses.
 export CXXFLAGS="${CXXFLAGS} -fPIC"
 
 # Track if any tests ran
@@ -76,6 +79,8 @@ run_test() {
     
     emcmake cmake ../${test_dir} \
       -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_C_FLAGS="${CFLAGS}" \
+      -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
       -DCMAKE_FIND_ROOT_PATH=$PREFIX \
       -DCMAKE_PREFIX_PATH=$PREFIX \
             -DZLIB_ROOT=$PREFIX \
