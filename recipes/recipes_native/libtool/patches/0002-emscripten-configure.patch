@@ -1,0 +1,63 @@
+From a9626a22e8e3562bebef486736bd7afd984ef4ea Mon Sep 17 00:00:00 2001
+From: Matthias Koeppe <mkoeppe@math.ucdavis.edu>
+Date: Tue, 22 Dec 2026 17:47:32 +0000
+Subject: [PATCH] m4/libtool.m4: Generate emscripten configure support as in
+ the emscripten-forge expat patch
+
+Replace the emscripten dynamic-linker block with the minimal block used by
+emscripten-forge/recipes expat patch 0001-Enable-shared-libs.patch, add
+emscripten* to the ELF deplibs check case, and add the missing C++
+emscripten shared-library case.  Libtool 2.5.4 then regenerates a configure
+script containing all four emscripten changes of that patch.
+---
+ m4/libtool.m4 | 19 ++++++++++---------
+ 1 file changed, 10 insertions(+), 9 deletions(-)
+
+diff --git a/m4/libtool.m4 b/m4/libtool.m4
+index 8d323b3..febcdfc 100644
+--- a/m4/libtool.m4
++++ b/m4/libtool.m4
+@@ -3199,15 +3199,9 @@ emscripten*)
+   version_type=none
+   need_lib_prefix=no
+   need_version=no
+-  library_names_spec='$libname$release$shared_ext'
+-  soname_spec='$libname$release$shared_ext'
++  library_names_spec='$libname$shared_ext'
+   finish_cmds=
+-  dynamic_linker="Emscripten linker"
+-  _LT_COMPILER_PIC($1)='-fPIC'
+-  _LT_TAGVAR(archive_cmds, $1)='$CC -sSIDE_MODULE=2 -shared $libobjs $deplibs $compiler_flags -o $lib'
+-  _LT_TAGVAR(archive_expsym_cmds, $1)='$SED "s|^|_|" $export_symbols >$output_objdir/$soname.expsym~$CC -sSIDE_MODULE=2 -shared $libobjs $deplibs $compiler_flags -o $lib -s EXPORTED_FUNCTIONS=@$output_objdir/$soname.expsym'
+-  _LT_TAGVAR(archive_cmds_need_lc, $1)=no
+-  _LT_TAGVAR(no_undefined_flag, $1)=
++  dynamic_linker='Emscripten linker'
+   ;;
+ 
+ *)
+@@ -3670,7 +3664,7 @@ irix5* | irix6* | nonstopux*)
+   ;;
+ 
+ # This must be glibc/ELF.
+-linux* | k*bsd*-gnu | kopensolaris*-gnu | gnu*)
++linux* | k*bsd*-gnu | kopensolaris*-gnu | gnu* | emscripten*)
+   lt_cv_deplibs_check_method=pass_all
+   ;;
+ 
+@@ -7556,6 +7550,13 @@ if test yes != "$_lt_caught_CXX_error"; then
+         _LT_TAGVAR(ld_shlibs, $1)=no
+         ;;
+ 
++      emscripten*)
++        _LT_TAGVAR(archive_cmds, $1)='$CC -shared $pic_flag $libobjs $deplibs $compiler_flags -o $lib'
++        _LT_TAGVAR(archive_expsym_cmds, $1)=
++        _LT_TAGVAR(hardcode_libdir_flag_spec, $1)='-L$libdir'
++        _LT_TAGVAR(allow_undefined_flag, $1)=
++        ;;
++
+       *)
+         # FIXME: insert proper C++ library support
+         _LT_TAGVAR(ld_shlibs, $1)=no
+-- 
+2.53.0
+
