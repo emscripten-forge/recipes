@@ -1,0 +1,79 @@
+From 19ea827c96be8444dbbc62b5b6a16ad79a6a4ceb Mon Sep 17 00:00:00 2001
+From: Matthias Koeppe <mkoeppe@math.ucdavis.edu>
+Date: Tue, 22 Dec 2026 11:39:19 -0800
+Subject: [PATCH] Makefile.in, configure.ac: Do not version shlib
+
+---
+ Makefile.in  | 13 -------------
+ configure.ac |  4 ++++
+ 2 files changed, 4 insertions(+), 13 deletions(-)
+
+diff --git a/Makefile.in b/Makefile.in
+index eabeefb10..6897eca47 100644
+--- a/Makefile.in
++++ b/Makefile.in
+@@ -443,9 +443,6 @@ $(FLINT_DIR)/$(FLINT_LIB_FULL): $(SHARED_LIB_DEPS)
+ 	@echo "Building $(FLINT_LIB_FULL)"
+ 	$(CMD) $(CC) $(CFLAGS) -shared $(EXTRA_SHARED_FLAGS) $(SHARED_LIB_DEPS) -o $(FLINT_LIB_FULL) $(LDFLAGS) $(LIBS)
+ 	@$(RM_F) $(FLINT_LIB)
+-	@$(RM_F) $(FLINT_LIB_MAJOR)
+-	@$(LN_S) $(FLINT_LIB_FULL) $(FLINT_LIB)
+-	@$(LN_S) $(FLINT_LIB_FULL) $(FLINT_LIB_MAJOR)
+ endif
+ 
+ ifneq ($(STATIC), 0)
+@@ -919,8 +916,6 @@ endif
+ 
+ clean:
+ 	$(RM_F) $(FLINT_DIR)/$(FLINT_LIB)
+-	$(RM_F) $(FLINT_DIR)/$(FLINT_LIB_MAJOR)
+-	$(RM_F) $(FLINT_DIR)/$(FLINT_LIB_FULL)
+ ifneq ($(FLINT_DLLLIB), 0)
+ 	$(RM_F) $(FLINT_DIR)/$(FLINT_IMPLIB)
+ endif
+@@ -939,13 +934,9 @@ install: library | $(INSTALL_DIRS)
+ ifneq ($(SHARED), 0)
+ ifneq ($(FLINT_DLLLIB),0)
+ 	$(CP_A) $(FLINT_DIR)/$(FLINT_LIB) $(DESTDIR)$(BINDIR)
+-	$(CP_A) $(FLINT_DIR)/$(FLINT_LIB_MAJOR) $(DESTDIR)$(BINDIR)
+-	$(CP_A) $(FLINT_DIR)/$(FLINT_LIB_FULL) $(DESTDIR)$(BINDIR)
+ 	$(CP) $(FLINT_DIR)/$(FLINT_IMPLIB) $(DESTDIR)$(LIBDIR)
+ else
+ 	$(CP_A) $(FLINT_DIR)/$(FLINT_LIB) $(DESTDIR)$(LIBDIR)
+-	$(CP_A) $(FLINT_DIR)/$(FLINT_LIB_MAJOR) $(DESTDIR)$(LIBDIR)
+-	$(CP_A) $(FLINT_DIR)/$(FLINT_LIB_FULL) $(DESTDIR)$(LIBDIR)
+ endif
+ ifneq ($(FLINT_DYLIB),0)
+ 	install_name_tool -id $(LIBDIR)/$(FLINT_LIB_FULL) $(DESTDIR)$(LIBDIR)/$(FLINT_LIB)
+@@ -973,13 +964,9 @@ uninstall:
+ 	$(RM_F) $(DESTDIR)$(PKGCONFIGDIR)/flint.pc
+ ifneq ($(FLINT_DLLLIB),0)
+ 	$(RM_F) $(DESTDIR)$(BINDIR)/$(FLINT_LIB)
+-	$(RM_F) $(DESTDIR)$(BINDIR)/$(FLINT_LIB_MAJOR)
+-	$(RM_F) $(DESTDIR)$(BINDIR)/$(FLINT_LIB_FULL)
+ 	$(RM_F) $(DESTDIR)$(LIBDIR)/$(FLINT_IMPLIB)
+ else
+ 	$(RM_F) $(DESTDIR)$(LIBDIR)/$(FLINT_LIB)
+-	$(RM_F) $(DESTDIR)$(LIBDIR)/$(FLINT_LIB_MAJOR)
+-	$(RM_F) $(DESTDIR)$(LIBDIR)/$(FLINT_LIB_FULL)
+ endif
+ 	$(RM_F) $(DESTDIR)$(LIBDIR)/$(FLINT_LIB_STATIC)
+ 	$(RM_RF) $(DESTDIR)$(INCLUDEDIR)/flint
+diff --git a/configure.ac b/configure.ac
+index 7ef7d726f..2e2ba16ba 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -689,6 +689,10 @@ case "$host_os" in
+         extra_shared_flags="-static-libgcc $wl--export-all-symbols,--out-implib,$flint_implib"
+         flint_dlllib="yes"
+         ;;
++    emscripten*)
++        flint_lib="libflint.so"
++        flint_solib="yes"
++        ;;
+     *)
+         flint_lib="libflint.so"
+         flint_lib_major="libflint.so.$FLINT_MAJOR_SO"
+-- 
+2.56.0
+
