@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# Get an updated config.sub and config.guess
-cp $BUILD_PREFIX/share/gnuconfig/config.* . || true
+libtoolize -f -c -i
+autoreconf -fi
 
 emconfigure ./configure \
     CFLAGS="$CFLAGS -fPIC" \
