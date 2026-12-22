@@ -14,5 +14,7 @@ emconfigure ./configure \
     --disable-assembly \
     --disable-pthread
 
+cat config.log
+
 make -j${CPU_COUNT}
 make install
