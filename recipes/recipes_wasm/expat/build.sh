@@ -10,6 +10,10 @@ fi
 
 export CFLAGS="-fPIC"
 
+export CFLAGS="$CFLAGS $EM_FORGE_SIDE_MODULE_CFLAGS"
+export CXXFLAGS="$CXXFLAGS $EM_FORGE_SIDE_MODULE_CFLAGS"
+export LDFLAGS="$LDFLAGS $EM_FORGE_SIDE_MODULE_LDFLAGS"
+
 emconfigure ./configure --prefix=$PREFIX \
             --host="${host}" \
             --enable-static \
