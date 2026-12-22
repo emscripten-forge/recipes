@@ -16,5 +16,5 @@ emconfigure ./configure \
 
 cat config.log
 
-make -j${CPU_COUNT}
+make -j${CPU_COUNT} V=1
 make install
