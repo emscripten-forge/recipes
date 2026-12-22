@@ -7,6 +7,7 @@ export LDFLAGS="${LDFLAGS:-} ${EM_FORGE_LDFLAGS_BASE:-}"
 emcmake cmake -S tests -B build_tests \
     -GNinja \
     -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS="${CFLAGS}" \
     -DCMAKE_PREFIX_PATH="${PREFIX}" \
     -Dlz4_DIR="${PREFIX}/lib/cmake/lz4" \
     -Dzstd_DIR="${PREFIX}/lib/cmake/zstd" \
