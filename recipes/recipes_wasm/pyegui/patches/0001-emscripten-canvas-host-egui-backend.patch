@@ -1,0 +1,235 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 4e193b1..e1f1530 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -3,16 +3,22 @@ name = "pyegui"
+ version = "0.6.0"
+ edition = "2021"
+ 
+-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+ [lib]
+ name = "pyegui"
+ crate-type = ["cdylib"]
+ 
+ [dependencies]
+ pyo3 = { version = "0.30.1", features = ["chrono", "abi3-py311", "generate-import-lib", "extension-module", "experimental-inspect"] }
+-eframe = "0.31.1"
+-egui_extras = { version = "0.31.1", features = ["datepicker", "all_loaders"] }
+-image = { version = "0.25", features = ["jpeg", "png"] }
+ chrono = "0.4.40"
+ log = { version = "0.4.27", features = ["release_max_level_info"] }
+ pyo3-log = "0.13.5"
++
++[target.'cfg(not(target_os = "emscripten"))'.dependencies]
++eframe = "0.31.1"
++egui_extras = { version = "0.31.1", features = ["datepicker", "all_loaders"] }
++image = { version = "0.25", features = ["jpeg", "png"] }
++
++[target.'cfg(target_os = "emscripten")'.dependencies]
++egui = { version = "0.31.1", default-features = false, features = ["default_fonts"] }
++egui_extras = { version = "0.31.1", default-features = false, features = ["datepicker"] }
++canvas-host-egui = "0.1"
+diff --git a/src/emscripten.rs b/src/emscripten.rs
+new file mode 100644
+index 0000000..5adc097
+--- /dev/null
++++ b/src/emscripten.rs
+@@ -0,0 +1,130 @@
++//! Browser backend for `target_os = "emscripten"`: egui drawn by `canvas-host-egui` on a
++//! canvas-host canvas attached to the xeus-python kernel worker.
++//!
++//! `run_native()` attaches the canvas and returns, so the cell finishes; only then does
++//! the browser hand the OffscreenCanvas to the worker. Frames run from the kernel's
++//! event loop through `pyjs`: calling Python from a raw animation-frame callback would
++//! re-enter that loop.
++
++use std::cell::{Cell, RefCell};
++use std::ffi::CStr;
++use std::fmt::Display;
++
++use canvas_host_egui::{canvas_host, Canvas, Runner, WorkerConfig};
++use pyo3::exceptions::PyRuntimeError;
++use pyo3::prelude::*;
++use pyo3::types::PyDict;
++
++struct App {
++    runner: Runner,
++    update_func: Py<PyAny>,
++}
++
++thread_local! {
++    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
++    /// Counts `run_native` calls, so the frame loop of a replaced app stops.
++    static GENERATION: Cell<u64> = const { Cell::new(0) };
++}
++
++/// The stack pyegui's widget functions push their `egui::Ui` onto. It must outlive
++/// `run_native`, which here returns before the first frame.
++static mut UI_STACK: Vec<*mut egui::Ui> = Vec::new();
++
++fn error(message: impl Display) -> PyErr {
++    PyRuntimeError::new_err(format!("pyegui: {message}"))
++}
++
++/// One animation frame for the app of the `generation`-th `run_native` call. Returns
++/// false, or raises, to end that call's frame loop.
++#[pyfunction]
++#[pyo3(name = "_emscripten_tick")]
++pub(crate) fn tick(generation: u64) -> PyResult<bool> {
++    if generation != GENERATION.get() {
++        return Ok(false); // a later run_native replaced this app
++    }
++    APP.with_borrow_mut(|slot| {
++        let Some(app) = slot else {
++            return Ok(false);
++        };
++        let update_func = &app.update_func;
++        let frame = app.runner.frame(|ctx| {
++            egui::CentralPanel::default().show(ctx, |ui| unsafe {
++                let stack = crate::UI.as_mut().expect(crate::UI_PTR_NULL_ERR);
++                stack.push(&raw mut *ui);
++                Python::attach(|py| {
++                    if let Err(err) = update_func.bind(py).call1((crate::Context(ctx.clone()),)) {
++                        err.print(py);
++                    }
++                });
++                stack.pop().expect(crate::UI_STACK_ERR);
++            });
++        });
++        if let Err(err) = frame {
++            *slot = None;
++            return Err(error(err));
++        }
++        Ok(true)
++    })
++}
++
++/// The frame loop. It runs from Python so that each frame is a task on the kernel's
++/// event loop.
++const FRAME_LOOP: &CStr = cr#"
++import traceback
++
++import pyjs
++from pyegui import _emscripten_tick
++
++def frame(*_):
++    try:
++        more = _emscripten_tick(generation)
++    except BaseException:  # PyO3 raises Rust panics as PanicException, a BaseException
++        traceback.print_exc()
++        return
++    if more:
++        schedule()
++
++def schedule():
++    callback = pyjs.create_once_callable(frame)
++    if pyjs.js.requestAnimationFrame:
++        pyjs.js.requestAnimationFrame(callback)
++    else:
++        pyjs.js.setTimeout(callback, 16)
++
++schedule()
++"#;
++
++/// `run_native` in the browser: attach a canvas to the cell output and return. The
++/// frame loop starts painting once the browser has handed the canvas to the worker.
++pub(crate) fn run_native(
++    app_name: &str,
++    update_func: Bound<'_, PyAny>,
++    kwargs: Option<&Bound<'_, PyDict>>,
++) -> PyResult<()> {
++    let py = update_func.py();
++    if !canvas_host::is_available() {
++        return Err(error(
++            "this kernel has no canvas-host; use a JupyterLite kernel with canvas-host and WebGL2",
++        ));
++    }
++    let mut config = WorkerConfig { status_text: Some(app_name.to_owned()), ..Default::default() };
++    if let Some(kwargs) = kwargs {
++        if let Some(width) = kwargs.get_item("inner_width")? {
++            config.width = Some(width.extract()?);
++        }
++        if let Some(height) = kwargs.get_item("inner_height")? {
++            config.height = Some(height.extract()?);
++        }
++    }
++    let canvas = Canvas::attach_worker(&config).map_err(error)?;
++
++    unsafe { crate::UI = &raw mut UI_STACK };
++    // Re-running a cell replaces the app; dropping the old one stops its canvas.
++    APP.replace(Some(App { runner: Runner::new(canvas), update_func: update_func.unbind() }));
++    let generation = GENERATION.get() + 1;
++    GENERATION.set(generation);
++
++    let globals = PyDict::new(py);
++    globals.set_item("generation", generation)?;
++    py.run(FRAME_LOOP, Some(&globals), None)
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index 309bd07..6035423 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,8 +1,16 @@
+ #![allow(static_mut_refs)]
++// The browser build leaves the desktop-only code paths unused.
++#![cfg_attr(target_os = "emscripten", allow(dead_code, unused_imports))]
+ 
+ use chrono::NaiveDate;
++#[cfg(not(target_os = "emscripten"))]
+ use eframe::egui::{FontData, FontDefinitions, FontFamily};
++#[cfg(not(target_os = "emscripten"))]
+ use eframe::{self, egui};
++#[cfg(target_os = "emscripten")]
++use egui::{FontData, FontDefinitions, FontFamily};
++#[cfg(target_os = "emscripten")]
++mod emscripten;
+ use egui_extras;
+ use log::debug;
+ use pyo3::prelude::*;
+@@ -955,10 +963,12 @@ impl Group {
+ 
+ // Start function
+ 
++#[cfg(not(target_os = "emscripten"))]
+ struct PyeguiApp<'py> {
+     update_func: Bound<'py, PyAny>,
+ }
+ 
++#[cfg(not(target_os = "emscripten"))]
+ impl eframe::App for PyeguiApp<'_> {
+     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+         let ctx_r = Context(ctx.clone());
+@@ -1041,7 +1051,14 @@ unsafe fn run_native(
+     update_func: Bound<'_, PyAny>,
+     kwargs: Option<&Bound<'_, PyDict>>,
+ ) -> PyResult<()> {
+-    pyo3_log::init();
++    // A second run in the same kernel must not panic on the installed logger.
++    let _ = pyo3_log::try_init();
++    #[cfg(target_os = "emscripten")]
++    {
++        return emscripten::run_native(app_name, update_func, kwargs);
++    }
++    #[cfg(not(target_os = "emscripten"))]
++    {
+     debug!("Trying to get the app lock");
+     // ensure thread safety
+     let _lock = APP_MUTEX
+@@ -1137,6 +1154,7 @@ unsafe fn run_native(
+             err.to_string()
+         ))),
+     }
++    }
+ }
+ 
+ // helpers
+@@ -2418,6 +2436,9 @@ mod pyegui {
+     use super::Pos2;
+     #[pymodule_export]
+     use super::Align;
++    #[cfg(target_os = "emscripten")]
++    #[pymodule_export]
++    use super::emscripten::tick;
+ 
+     #[pymodule_export]
+     use super::run_native;
