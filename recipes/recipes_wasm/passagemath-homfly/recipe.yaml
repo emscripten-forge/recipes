@@ -1,0 +1,79 @@
+context:
+  version: 10.8.17
+
+package:
+  name: passagemath-homfly
+  version: ${{ version }}
+
+source:
+- url: https://pypi.org/packages/source/p/passagemath-homfly/passagemath_homfly-${{ version }}.tar.gz
+  sha256: 00e6ecd2b4f62bc763381dcadc3063687039041dd90642211961bac388cc1e96
+
+build:
+  script: ${{ PYTHON }} -m pip install .
+  number: 0
+
+requirements:
+  build:
+  - python
+  - crossenv >=1.2
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("c") }}
+  - ${{ compiler("cxx") }}
+  - pip
+  - passagemath-setup
+  - passagemath-environment
+  - cython<3.3
+  - cysignals
+  - pkgconfig
+  - passagemath-abi == ${{ version }}
+  host:
+  - python-dev
+  - python
+  - libhomfly-static
+  - libgc-static
+  - gmp-static
+  - cysignals
+  - memory-allocator
+  - passagemath-categories
+  run:
+  - python
+  - cysignals
+  - memory-allocator
+  - passagemath-categories
+  - passagemath-environment
+  - passagemath-graphs
+  - ${{ pin_compatible('libhomfly-static', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_passagemath_homfly.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+    - passagemath-repl
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: GPL-2.0-or-later
+  license_file: README.rst
+  summary: 'passagemath: Homfly polynomials of knots/links with libhomfly'
+  description: |
+    Distribution of a part of the Sage library.
+    It provides a Cython interface to libhomfly, a library for
+    computing the HOMFLY polynomial of knots and links.
+
+extra:
+  emscripten_tests:
+    python:
+      pytest_files:
+      - test_passagemath_homfly.py
+  recipe-maintainers:
+  - mkoeppe

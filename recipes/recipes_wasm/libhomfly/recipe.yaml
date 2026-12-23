@@ -1,0 +1,49 @@
+context:
+  name: libhomfly
+  version: '1.05'
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/miguelmarco/libhomfly/releases/download/${{ version }}/libhomfly-${{ version }}.tar.gz
+  sha256: 371390bd4a18510e34829fcc3e8cebf916e52647515a5088dccffa56f8494919
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - make
+  - pkg-config
+  host:
+  - libgc-static
+  run:
+  - ${{ pin_compatible('libgc-static', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- package_contents:
+    files:
+    - include/homfly.h
+    - lib/libhomfly.a
+    - lib/pkgconfig/libhomfly.pc
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/miguelmarco/libhomfly
+  license: Unlicense
+  license_file: LICENSE
+  summary: Library to compute the homfly polynomial of a link
+
+extra:
+  recipe-maintainers:
+  - wangyenshu
+  - mkoeppe
