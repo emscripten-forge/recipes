@@ -1,5 +1,5 @@
 context:
-  version: 0.11.2
+  version: 1.0.0
   name: xeus-r
   build_variant_prefix: ${{ "static_libpython_r" if r_main_module_static_libpython == "1" else "r" }}
   r_build_string: ${{ r_base | version_to_buildstring }}
@@ -10,12 +10,15 @@ package:
 
 source:
   url: https://github.com/jupyter-xeus/xeus-r/archive/refs/tags/${{ version }}.tar.gz
-  sha256: 48ac9c46800f46b8263e3f27c53eb1568a35297fb61a8abbb359ce548493025a
+  sha256: dd5a578f4e5fa4f4974e966f9614a0690483b9921b3258a8f6605f041ad37c90
   patches:
   - patches/0001-Set-python-libs-from-env.patch
 
 build:
-  number: 3
+  number: 0
+  # xeus-r needs R 4.6.
+  skip:
+  - match(r_base, "<4.6")
   # Explicit build strings so downstream recipes can require the static-libpython version
   # variant, e.g. `xeus-r * *static_libpython*`.
   string: ${{ build_variant_prefix ~ r_build_string ~ "h" ~ (hash ~ "_" ~ build_number) }}
@@ -41,17 +44,10 @@ requirements:
   - ${{ compiler("cxx") }}
   - cmake
   - make
-  # Dependencies to build hera
-  - cross-r-base ==${{ r_base }}
-  - r-cli
-  - r-evaluate
-  - r-glue
-  - r-IRdisplay
-  - r-R6
-  - r-repr
   - pkg-config
   host:
   - r-base ==${{ r_base }}
+  - r-cpp11
   - nlohmann_json
   - nlohmann_json-abi
   - xeus
@@ -73,13 +69,12 @@ requirements:
     else:
     - r-main-module-abi *vanilla*
   - r-cli
-  - r-evaluate
-  - r-glue
-  - r-IRdisplay
   - r-jsonlite
   - r-R6
-  - r-repr
   - r-rlang
+  # The kernel works without it, but 0.11 shipped it, and display() comes
+  # from it.
+  - r-hera >=1.0.0
 
 tests:
 - package_contents:
