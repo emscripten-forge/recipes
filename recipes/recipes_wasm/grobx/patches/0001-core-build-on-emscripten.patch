@@ -1,0 +1,110 @@
+diff --git a/src/call.rs b/src/call.rs
+index 11fc955..b80e622 100644
+--- a/src/call.rs
++++ b/src/call.rs
+@@ -312,7 +312,7 @@ pub(crate) fn built(params: &Params) -> Result<(), Error> {
+     }
+     let many = match params.options.threads {
+         Threads::Count(n) => n > NonZeroUsize::MIN,
+-        Threads::All => true,
++        Threads::All => !cfg!(target_os = "emscripten"),
+     };
+     if many && !cfg!(feature = "threads") {
+         return Err(Error::NotBuilt { feature: "threads" });
+diff --git a/src/lib.rs b/src/lib.rs
+index 65f3c8e..a1d86d6 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -835,6 +835,9 @@ impl Threads {
+     pub(crate) fn count(self) -> Result<NonZeroUsize, Error> {
+         match self {
+             Threads::Count(n) => Ok(n),
++            #[cfg(target_os = "emscripten")]
++            Threads::All => Ok(NonZeroUsize::MIN),
++            #[cfg(not(target_os = "emscripten"))]
+             Threads::All => std::thread::available_parallelism().map_err(|_| Error::Threads),
+         }
+     }
+diff --git a/src/os.rs b/src/os.rs
+index a16f427..2b133b4 100644
+--- a/src/os.rs
++++ b/src/os.rs
+@@ -22,14 +22,15 @@ use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
+ #[cfg(windows)]
+ use windows_sys::Win32::System::Threading::GetCurrentProcess;
+ 
+-// port.2 design-checked -- a system other than Linux, macOS, Windows, and wasm32 in a browser fails the build, not a build that finds the page size or the resident set missing when a call reads it (not measured)
++// port.2 design-checked -- a system other than Linux, macOS, Windows, wasm32 in a browser, and Emscripten fails the build, not a build that finds the page size or the resident set missing when a call reads it (not measured)
+ #[cfg(not(any(
+     target_os = "linux",
+     target_os = "macos",
+     windows,
+-    all(target_family = "wasm", target_os = "unknown")
++    all(target_family = "wasm", target_os = "unknown"),
++    target_os = "emscripten"
+ )))]
+-compile_error!("grobx builds on Linux, macOS, Windows, and wasm32-unknown-unknown");
++compile_error!("grobx builds on Linux, macOS, Windows, wasm32-unknown-unknown, and Emscripten");
+ 
+ /// Whether `Instant::now` reads a clock, rather than panicking.
+ pub(crate) const CLOCK: bool = !cfg!(all(target_family = "wasm", target_os = "unknown"));
+@@ -141,6 +142,16 @@ impl Resident {
+     pub(crate) fn bytes(&self) -> Option<u64> {
+         None
+     }
++
++    /// The resident set in bytes, which Emscripten does not give.
++    #[cfg(target_os = "emscripten")]
++    #[allow(
++        clippy::unused_self,
++        reason = "Emscripten gives no resident set, which needs no state"
++    )]
++    pub(crate) fn bytes(&self) -> Option<u64> {
++        None
++    }
+ }
+ 
+ /// The process's memory counters, the working set and its peak among them.
+@@ -207,6 +218,12 @@ pub(crate) fn peak() -> Option<u64> {
+     None
+ }
+ 
++/// The process's peak resident set in bytes, which Emscripten does not give.
++#[cfg(target_os = "emscripten")]
++pub(crate) fn peak() -> Option<u64> {
++    None
++}
++
+ /// The resident set in bytes, for the test code.
+ #[cfg(test)]
+ pub(crate) fn resident() -> u64 {
+@@ -225,7 +242,10 @@ pub(crate) fn resident() -> u64 {
+ ///
+ /// `InvalidInput` where `pages` does not start and end at a page boundary,
+ /// and the system's error where it refuses.
+-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
++#[cfg(not(any(
++    all(target_family = "wasm", target_os = "unknown"),
++    target_os = "emscripten"
++)))]
+ pub(crate) fn discard(pages: &mut [u8], page: usize) -> io::Result<()> {
+     if pages.is_empty() {
+         return Ok(());
+@@ -279,6 +299,17 @@ pub(crate) fn discard(_pages: &mut [u8], _page: usize) -> io::Result<()> {
+     ))
+ }
+ 
++/// Emscripten's wasm memory grows and never shrinks, so there is nothing to
++/// give back; the hand-over of a text over long output still proceeds.
++///
++/// # Errors
++///
++/// Never.
++#[cfg(target_os = "emscripten")]
++pub(crate) fn discard(_pages: &mut [u8], _page: usize) -> io::Result<()> {
++    Ok(())
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
