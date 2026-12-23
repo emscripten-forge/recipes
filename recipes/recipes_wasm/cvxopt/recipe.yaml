@@ -1,0 +1,102 @@
+context:
+  name: cvxopt
+  version: 1.3.3
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+- url: https://pypi.org/packages/source/c/cvxopt/cvxopt-${{ version }}.tar.gz
+  sha256: 8059cef41f1f115c87bc9b75fec9f86db95e7f0afcf03a52d619ba433e443bcb
+  patches:
+  - patches/0001-Add-emscripten-linking-support.patch
+  - patches/0002-Fix-function-prototypes-for-wasm-signature-checking.patch
+
+build:
+  number: 0
+  script: build.sh
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - python
+  - cross-python_${{ target_platform }}
+  - ${{ compiler('c') }}
+  - pip
+  - setuptools
+  - setuptools-scm
+  host:
+  - python-dev
+  - python
+  - f2cblaslapack-static
+  - libblas-static
+  - liblapack-static
+  - libflang-rt-static
+  - gsl-static
+  - fftw-static
+  - glpk-static
+  - libamd-static
+  - libcamd-static
+  - libccolamd-static
+  - libcolamd-static
+  - libcholmod-static
+  - libumfpack-static
+  - libsuitesparseconfig-static
+  run:
+  - python
+
+tests:
+- package_contents:
+    files:
+    - lib/python*/site-packages/cvxopt/__init__.py
+    - lib/python*/site-packages/cvxopt/solvers.py
+    - lib/python*/site-packages/cvxopt/base.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/blas.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/lapack.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/cholmod.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/umfpack.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/amd.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/misc_solvers.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/glpk.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/gsl.cpython-*-emscripten.so
+    - lib/python*/site-packages/cvxopt/fftw.cpython-*-emscripten.so
+
+- script: pytester
+  files:
+    recipe:
+    - test_cvxopt.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://cvxopt.org
+  repository: https://github.com/cvxopt/cvxopt
+  license: GPL-3.0-or-later
+  license_file: LICENSE
+  summary: Convex optimization package
+  description: |
+    CVXOPT is a Python package for convex optimization. It provides a
+    Python interface to BLAS and LAPACK (dense and sparse), CHOLMOD
+    (sparse LDL^T factorization), UMFPACK (sparse LU factorization), AMD
+    orderings, GLPK (linear and mixed-integer programming), GSL (random
+    number generators), FFTW (FFTs), and primal-dual interior-point
+    solvers for linear, quadratic, and second-order cone programs.
+
+extra:
+  recipe-maintainers:
+  - mkoeppe

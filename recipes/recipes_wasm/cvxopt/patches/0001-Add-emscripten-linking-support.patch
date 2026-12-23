@@ -1,0 +1,97 @@
+diff --git a/setup.py b/setup.py
+index e2d07e4..4477d9a 100644
+--- a/setup.py
++++ b/setup.py
+@@ -114,6 +114,13 @@ SUITESPARSE_INC_DIR = os.environ.get("CVXOPT_SUITESPARSE_INC_DIR",SUITESPARSE_IN
+ SUITESPARSE_SRC_DIR = os.environ.get("CVXOPT_SUITESPARSE_SRC_DIR",SUITESPARSE_SRC_DIR)
+ if type(SUITESPARSE_INC_DIR) is str: SUITESPARSE_INC_DIR = SUITESPARSE_INC_DIR.strip().split(';')
+ MSVC = int(os.environ.get("CVXOPT_MSVC",MSVC)) == True
++
++# Emscripten target (emscripten-forge): the SuiteSparse static libraries are
++# linked against the flang-built libblas/liblapack, whose Fortran ABI has
++# hidden CHARACTER-length arguments, while cvxopt's C sources call the plain-C
++# f2cblaslapack.  Each extension module is linked self-contained with hidden
++# symbols so that both BLAS interfaces can coexist.
++EMSCRIPTEN = int(os.environ.get("CVXOPT_EMSCRIPTEN", 0)) == True
+ PYTHON_REQUIRES = (
+     '>=3, !=3.0.*, !=3.1.*, '
+     '!=3.2.*, !=3.3.*, !=3.4.*, '
+@@ -121,10 +128,21 @@ PYTHON_REQUIRES = (
+ INSTALL_REQUIRES = os.environ.get("CVXOPT_INSTALL_REQUIRES",[])
+ if type(INSTALL_REQUIRES) is str: INSTALL_REQUIRES = INSTALL_REQUIRES.strip().split(';')
+ 
+-RT_LIB = ["rt"] if sys.platform.startswith("linux") else []
++RT_LIB = [] if EMSCRIPTEN else (["rt"] if sys.platform.startswith("linux") else [])
+ M_LIB = ["m"] if not MSVC else []
+ UMFPACK_EXTRA_COMPILE_ARGS = ["-Wno-unknown-pragmas"] if not MSVC else []
+ 
++if EMSCRIPTEN:
++    GSL_CBLAS_LIB = ['gslcblas']
++    SUITESPARSE_LIBS_UMFPACK = ['umfpack','cholmod','colamd','camd','ccolamd','amd','suitesparseconfig']
++    SUITESPARSE_LIBS_CHOLMOD = ['cholmod','colamd','camd','ccolamd','amd','suitesparseconfig']
++    SUITESPARSE_BLAS_LIB = ['lapack','blas','flang_rt.runtime']
++else:
++    GSL_CBLAS_LIB = []
++    SUITESPARSE_LIBS_UMFPACK = ['umfpack','cholmod','amd','colamd','suitesparseconfig']
++    SUITESPARSE_LIBS_CHOLMOD = ['cholmod','colamd','amd','suitesparseconfig']
++    SUITESPARSE_BLAS_LIB = LAPACK_LIB + BLAS_LIB
++
+ extmods = []
+ 
+ # Macros
+@@ -134,7 +152,7 @@ if BLAS_NOUNDERSCORES: MACROS.append(('BLAS_NO_UNDERSCORE',''))
+ # optional modules
+ 
+ if BUILD_GSL:
+-    gsl = Extension('gsl', libraries = M_LIB + ['gsl'] + BLAS_LIB,
++    gsl = Extension('gsl', libraries = M_LIB + ['gsl'] + GSL_CBLAS_LIB + BLAS_LIB,
+         include_dirs = [ GSL_INC_DIR ],
+         library_dirs = [ GSL_LIB_DIR, BLAS_LIB_DIR ],
+         define_macros = GSL_MACROS,
+@@ -188,7 +206,7 @@ lapack = Extension('lapack', libraries = LAPACK_LIB + BLAS_LIB,
+ 
+ if not SUITESPARSE_SRC_DIR:
+     umfpack = Extension('umfpack',
+-        libraries = ['umfpack','cholmod','amd','colamd','suitesparseconfig'] + LAPACK_LIB + BLAS_LIB + RT_LIB,
++        libraries = SUITESPARSE_LIBS_UMFPACK + SUITESPARSE_BLAS_LIB + RT_LIB,
+         include_dirs = SUITESPARSE_INC_DIR,
+         library_dirs = [SUITESPARSE_LIB_DIR, BLAS_LIB_DIR],
+         sources = ['src/C/umfpack.c'])
+@@ -225,7 +243,7 @@ else:
+ 
+ if not SUITESPARSE_SRC_DIR:
+     cholmod = Extension('cholmod',
+-        libraries = ['cholmod','colamd','amd','suitesparseconfig'] + LAPACK_LIB + BLAS_LIB + RT_LIB,
++        libraries = SUITESPARSE_LIBS_CHOLMOD + SUITESPARSE_BLAS_LIB + RT_LIB,
+         include_dirs = SUITESPARSE_INC_DIR,
+         library_dirs = [SUITESPARSE_LIB_DIR, BLAS_LIB_DIR],
+         sources = [ 'src/C/cholmod.c' ])
+@@ -259,6 +277,28 @@ misc_solvers = Extension('misc_solvers',
+ 
+ extmods += [base, blas, lapack, umfpack, cholmod, amd, misc_solvers]
+ 
++if EMSCRIPTEN:
++    # Link each extension module self-contained: hide all symbols except the
++    # module init function and bind internal references locally.  The modules
++    # embed different copies (and, for SuiteSparse, different ABIs) of BLAS,
++    # LAPACK, SuiteSparse, GSL and GLPK, so global symbol export and lookup
++    # across side modules would resolve them to the wrong implementation.
++    for ext in extmods:
++        # -fPIC is required for the module's static data pointers (e.g. kwlist
++        # tables) to be relocated by the Emscripten dynamic linker.
++        ext.extra_compile_args = list(ext.extra_compile_args or []) + ['-fvisibility=hidden', '-fPIC']
++        # On Emscripten, Py_ssize_t is `long` (32-bit on wasm32, 64-bit on
++        # wasm64), while BLAS/LAPACK and SuiteSparse take `int` / `int64_t`
++        # (`int` / `long long`).  On each target these have the same size and
++        # representation, so the implicit pointer conversions in the C sources
++        # are valid even though the pointer types are incompatible in C.
++        ext.extra_compile_args.append('-Wno-incompatible-pointer-types')
++        ext.extra_link_args = list(ext.extra_link_args or []) + [
++            '-Wl,--export=PyInit_%s' % ext.name,
++            '-Wl,--no-export-dynamic',
++            '-Wl,--Bsymbolic',
++        ]
++
+ setup (name = 'cvxopt',
+     description = 'Convex optimization package',
+     long_description = '''
