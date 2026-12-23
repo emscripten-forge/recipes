@@ -47,31 +47,24 @@ rattler-build build \
     {{ extra_args }}
 """
 
-[feature.feature_rattler_build.tasks.build-emscripten-compiler-pkg]
-depends-on = [
-    { task = "_base", args = ["recipes/recipes_native/emscripten_emscripten-wasm32"] },
-    { task = "_base", args = ["recipes/recipes_native/emscripten_emscripten-wasm64"] },
-]
+# Build a native recipe (e.g. under recipes/recipes_native/).
+# The target platform is the host platform
+[feature.feature_rattler_build.tasks.build-native-pkg]
+args = ["recipe", { arg = "extra_args", default = "" }]
+depends-on = [{ task = "_base", args = ["{{ recipe }}", "", "none", "{{ extra_args }}"] }]
 
-[feature.feature_rattler_build.tasks.build-cross-python-pkg]
-depends-on = [{ task = "_base", args = ["recipes/recipes_native/cross-python"] }]
-
-[feature.feature_rattler_build.tasks.build-pytester-pkg]
-depends-on = [{ task = "_base", args = ["recipes/recipes_native/pytester"] }]
-
-[feature.feature_rattler_build.tasks.setup]
-depends-on = ["build-emscripten-compiler-pkg", "build-cross-python-pkg", "build-pytester-pkg"]
-
-[feature.feature_rattler_build.tasks.build-emscripten-wasm32-pkg]
+# Build (and test) a recipe for emscripten-wasm32.
+[feature.feature_rattler_build.tasks.build-wasm32-pkg]
 args = ["recipe", { arg = "extra_args", default = "" }]
 depends-on = [{ task = "_base", args = ["{{ recipe }}", "emscripten-wasm32", "none", "{{ extra_args }}"] }]
 
-[feature.feature_rattler_build.tasks.build-emscripten-wasm64-pkg]
+# Build (and test) a recipe for emscripten-wasm64.
+[feature.feature_rattler_build.tasks.build-wasm64-pkg]
 args = ["recipe", { arg = "extra_args", default = "" }]
 depends-on = [{ task = "_base", args = ["{{ recipe }}", "emscripten-wasm64", "none", "{{ extra_args }}"] }]
 
-# build (and test) a recipe for both emscripten-wasm32 and emscripten-wasm64
-[feature.feature_rattler_build.tasks.build-emscripten-pkg]
+# Build (and test) a recipe for both emscripten-wasm32 and emscripten-wasm64.
+[feature.feature_rattler_build.tasks.build-wasm-pkg]
 args = ["recipe", { arg = "extra_args", default = "" }]
 depends-on = [
     { task = "_base", args = ["{{ recipe }}", "emscripten-wasm32", "none", "{{ extra_args }}"] },
