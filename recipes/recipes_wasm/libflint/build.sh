@@ -6,15 +6,14 @@ autoreconf -fi
 emconfigure ./configure \
     CFLAGS="$CFLAGS -fPIC" \
     --prefix=$PREFIX \
-    --with-gmp=$PREFIX \
-    --with-mpfr=$PREFIX \
+    --with-gmp-include=$PREFIX/include \
+    --with-mpfr-include=$PREFIX/include \
     --disable-dependency-tracking \
     --enable-shared \
+    --enable-static \
     --host="${HOST}" \
     --disable-assembly \
     --disable-pthread
 
-cat config.log
-
-make -j${CPU_COUNT} V=1
+make -j${CPU_COUNT}
 make install
