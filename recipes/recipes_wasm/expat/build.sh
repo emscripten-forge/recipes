@@ -1,5 +1,7 @@
 #!/bin/bash
 
+# Regenerate configure with the emscripten shared-library support from the
+# patched libtool.m4 installed by the libtool recipe.
 autoreconf -fi
 
 if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
@@ -9,10 +11,6 @@ else
 fi
 
 export CFLAGS="-fPIC"
-
-export CFLAGS="$CFLAGS $EM_FORGE_SIDE_MODULE_CFLAGS"
-export CXXFLAGS="$CXXFLAGS $EM_FORGE_SIDE_MODULE_CFLAGS"
-export LDFLAGS="$LDFLAGS $EM_FORGE_SIDE_MODULE_LDFLAGS"
 
 emconfigure ./configure --prefix=$PREFIX \
             --host="${host}" \
