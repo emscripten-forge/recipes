@@ -1,0 +1,20 @@
+STATLIB = libuv.a
+PKG_LIBS = ./$(STATLIB)
+PKG_CFLAGS = $(C_VISIBILITY)
+PKG_CPPFLAGS = -I.
+
+SOURCES = $(wildcard *.cc unix/*.cc)
+OBJECTS = $(SOURCES:.cc=.o) bsd/setmode.o bsd/strmode.o bsd/reallocarray.o
+
+all: $(SHLIB)
+
+$(OBJECTS): $(STATLIB)
+
+$(STATLIB):
+	CFLAGS="$(CFLAGS) $(CPICFLAGS)" CPPFLAGS="$(CPPFLAGS)" emcmake cmake -S libuv-v1.52.0 -B libuv-v1.52.0/build $(CMAKE_ARGS) -DLIBUV_BUILD_SHARED=OFF -DLIBUV_BUILD_TESTS=OFF
+	cmake --build libuv-v1.52.0/build --target uv_a
+	cp libuv-v1.52.0/build/libuv.a $(STATLIB)
+	cp -Rf libuv-v1.52.0/include/* .
+
+clean:
+	rm -f $(STATLIB) $(OBJECTS)
