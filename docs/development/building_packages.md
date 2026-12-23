@@ -24,6 +24,17 @@ Or build for both platforms at once:
 pixi run build-wasm-pkg recipes/recipes_wasm/regex
 ```
 
+## Linting
+
+Lint a recipe with the `lint-pkg` task:
+
+```bash
+# a single recipe (recipe.yaml file or recipe directory)
+pixi run -e lint-env lint-pkg recipes/recipes_wasm/regex/
+```
+
+Linting validates the recipe metadata against the `emci` schema and fails (non-zero exit) if any recipe is invalid. Run it before opening a pull request.
+
 ## rattler-build
 
 Prefer the `pixi` tasks above. To call `rattler-build` directly, install it in an environment:
