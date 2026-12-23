@@ -1,0 +1,270 @@
+diff -r a/manim/_config/video_encoder.py b/manim/_config/video_encoder.py
+--- a/manim/_config/video_encoder.py	2026-12-15 09:19:16.107403228 +0100
++++ b/manim/_config/video_encoder.py	2026-12-15 09:19:16.124987575 +0100
+@@ -9,8 +9,10 @@
+ from dataclasses import dataclass
+ from fractions import Fraction
+ 
+-import av
++from manim._optional import optional
+ 
++av = optional("av")
++
+ from .output import OutputSpec
+ 
+ __all__ = [
+diff -r a/manim/_optional.py b/manim/_optional.py
+--- a/manim/_optional.py	1970-01-01 01:00:00.000000000 +0100
++++ b/manim/_optional.py	2026-12-15 09:19:16.116875394 +0100
+@@ -0,0 +1,37 @@
++"""Stand-ins for native dependencies that have no emscripten-wasm build."""
++
++from __future__ import annotations
++
++import importlib
++from types import ModuleType
++
++
++def optional(name: str) -> ModuleType:
++    """Import ``name``; if it is missing return a placeholder module.
++
++    Attributes of the placeholder are classes that raise :class:`ImportError`
++    when instantiated or when an attribute of theirs is read, so importing
++    manim works and only actual use of the missing package fails.
++    """
++    try:
++        return importlib.import_module(name)
++    except ImportError:
++        pass
++    message = f"{name} is not available in this environment"
++
++    class _Meta(type):
++        def __getattr__(cls, attr: str) -> object:
++            if attr.startswith("__"):
++                raise AttributeError(attr)
++            raise ImportError(message)
++
++    def _init(self: object, *args: object, **kwargs: object) -> None:
++        raise ImportError(message)
++
++    class _Missing(ModuleType):
++        def __getattr__(self, attr: str) -> object:
++            if attr.startswith("__"):
++                raise AttributeError(attr)
++            return _Meta(attr, (), {"__init__": _init})
++
++    return _Missing(name)
+diff -r a/manim/mobject/geometry/boolean_ops.py b/manim/mobject/geometry/boolean_ops.py
+--- a/manim/mobject/geometry/boolean_ops.py	2026-12-15 09:19:16.109698744 +0100
++++ b/manim/mobject/geometry/boolean_ops.py	2026-12-15 09:19:16.123278328 +0100
+@@ -5,9 +5,16 @@
+ from typing import TYPE_CHECKING, Any
+ 
+ import numpy as np
+-from pathops import Path as SkiaPath
+-from pathops import PathVerb, difference, intersection, union, xor
++from manim._optional import optional
+ 
++pathops = optional("pathops")
++SkiaPath = pathops.Path
++PathVerb = pathops.PathVerb
++difference = pathops.difference
++intersection = pathops.intersection
++union = pathops.union
++xor = pathops.xor
++
+ from manim import config
+ from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
+ from manim.mobject.types.vectorized_mobject import VMobject
+diff -r a/manim/mobject/opengl/opengl_mobject.py b/manim/mobject/opengl/opengl_mobject.py
+--- a/manim/mobject/opengl/opengl_mobject.py	2026-12-15 09:19:16.110771534 +0100
++++ b/manim/mobject/opengl/opengl_mobject.py	2026-12-15 09:19:16.122439061 +0100
+@@ -24,7 +24,9 @@
+     overload,
+ )
+ 
+-import moderngl
++from manim._optional import optional
++
++moderngl = optional("moderngl")
+ import numpy as np
+ import numpy.typing as npt
+ from typing_extensions import (
+diff -r a/manim/mobject/opengl/opengl_point_cloud_mobject.py b/manim/mobject/opengl/opengl_point_cloud_mobject.py
+--- a/manim/mobject/opengl/opengl_point_cloud_mobject.py	2026-12-15 09:19:16.110868159 +0100
++++ b/manim/mobject/opengl/opengl_point_cloud_mobject.py	2026-12-15 09:19:16.122420918 +0100
+@@ -4,7 +4,9 @@
+ 
+ from typing import TYPE_CHECKING
+ 
+-import moderngl
++from manim._optional import optional
++
++moderngl = optional("moderngl")
+ import numpy as np
+ 
+ from manim.constants import *
+diff -r a/manim/mobject/opengl/opengl_surface.py b/manim/mobject/opengl/opengl_surface.py
+--- a/manim/mobject/opengl/opengl_surface.py	2026-12-15 09:19:16.110918634 +0100
++++ b/manim/mobject/opengl/opengl_surface.py	2026-12-15 09:19:16.122399012 +0100
+@@ -4,7 +4,9 @@
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Self
+ 
+-import moderngl
++from manim._optional import optional
++
++moderngl = optional("moderngl")
+ import numpy as np
+ from PIL import Image
+ 
+diff -r a/manim/mobject/opengl/opengl_vectorized_mobject.py b/manim/mobject/opengl/opengl_vectorized_mobject.py
+--- a/manim/mobject/opengl/opengl_vectorized_mobject.py	2026-12-15 09:19:16.111004730 +0100
++++ b/manim/mobject/opengl/opengl_vectorized_mobject.py	2026-12-15 09:19:16.122352371 +0100
+@@ -6,7 +6,9 @@
+ from functools import reduce, wraps
+ from typing import Any, Self
+ 
+-import moderngl
++from manim._optional import optional
++
++moderngl = optional("moderngl")
+ import numpy as np
+ 
+ from manim import config
+diff -r a/manim/mobject/text/text_mobject.py b/manim/mobject/text/text_mobject.py
+--- a/manim/mobject/text/text_mobject.py	2026-12-15 09:19:16.111440177 +0100
++++ b/manim/mobject/text/text_mobject.py	2026-12-15 09:19:16.121809519 +0100
+@@ -63,9 +63,13 @@
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Any
+ 
+-import manimpango
++from manim._optional import optional
++
++manimpango = optional("manimpango")
+ import numpy as np
+-from manimpango import MarkupUtils, PangoUtils, TextSetting
++MarkupUtils = manimpango.MarkupUtils
++PangoUtils = manimpango.PangoUtils
++TextSetting = manimpango.TextSetting
+ 
+ from manim import config, logger
+ from manim.constants import *
+diff -r a/manim/renderer/opengl_renderer.py b/manim/renderer/opengl_renderer.py
+--- a/manim/renderer/opengl_renderer.py	2026-12-15 09:19:16.112306744 +0100
++++ b/manim/renderer/opengl_renderer.py	2026-12-15 09:19:16.120696851 +0100
+@@ -8,9 +8,11 @@
+ from functools import cached_property
+ from typing import TYPE_CHECKING, Any, Self
+ 
+-import moderngl
++from manim._optional import optional
++
++moderngl = optional("moderngl")
+ import numpy as np
+-from moderngl import Framebuffer
++Framebuffer = moderngl.Framebuffer
+ from PIL import Image
+ from typing_extensions import override
+ 
+diff -r a/manim/renderer/shader.py b/manim/renderer/shader.py
+--- a/manim/renderer/shader.py	2026-12-15 09:19:16.112417235 +0100
++++ b/manim/renderer/shader.py	2026-12-15 09:19:16.120642343 +0100
+@@ -8,7 +8,9 @@
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Any, Self, TypeAlias
+ 
+-import moderngl
++from manim._optional import optional
++
++moderngl = optional("moderngl")
+ import numpy as np
+ import numpy.typing as npt
+ 
+diff -r a/manim/renderer/shader_wrapper.py b/manim/renderer/shader_wrapper.py
+--- a/manim/renderer/shader_wrapper.py	2026-12-15 09:19:16.112451550 +0100
++++ b/manim/renderer/shader_wrapper.py	2026-12-15 09:19:16.120615786 +0100
+@@ -7,7 +7,9 @@
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Self, TypeAlias
+ 
+-import moderngl
++from manim._optional import optional
++
++moderngl = optional("moderngl")
+ import numpy as np
+ import numpy.typing as npt
+ 
+diff -r a/manim/scene/scene.py b/manim/scene/scene.py
+--- a/manim/scene/scene.py	2026-12-15 09:19:16.114255923 +0100
++++ b/manim/scene/scene.py	2026-12-15 09:19:16.119466173 +0100
+@@ -34,9 +34,14 @@
+ 
+ import numpy as np
+ from tqdm import tqdm
+-from watchdog.events import DirModifiedEvent, FileModifiedEvent, FileSystemEventHandler
+-from watchdog.observers import Observer
++from manim._optional import optional
+ 
++_events = optional("watchdog.events")
++DirModifiedEvent = _events.DirModifiedEvent
++FileModifiedEvent = _events.FileModifiedEvent
++FileSystemEventHandler = _events.FileSystemEventHandler
++Observer = optional("watchdog.observers").Observer
++
+ from manim import __version__
+ from manim.data_structures import MethodWithArgs
+ from manim.mobject.mobject import Mobject
+diff -r a/manim/scene/scene_file_writer.py b/manim/scene/scene_file_writer.py
+--- a/manim/scene/scene_file_writer.py	2026-12-15 09:19:16.114300362 +0100
++++ b/manim/scene/scene_file_writer.py	2026-12-15 09:19:16.119438742 +0100
+@@ -16,7 +16,9 @@
+ from threading import Thread
+ from typing import TYPE_CHECKING, Any
+ 
+-import av
++from manim._optional import optional
++
++av = optional("av")
+ import numpy as np
+ import srt
+ from PIL import Image
+@@ -30,7 +32,7 @@
+         message=r".*ffmpeg or avconv.*",
+         category=RuntimeWarning,
+     )
+-    from pydub import AudioSegment
++    AudioSegment = optional("pydub").AudioSegment
+ 
+ from manim import __version__
+ 
+diff -r a/manim/scene/video_segment_encoder.py b/manim/scene/video_segment_encoder.py
+--- a/manim/scene/video_segment_encoder.py	2026-12-15 09:19:16.114435214 +0100
++++ b/manim/scene/video_segment_encoder.py	2026-12-15 09:19:16.119352606 +0100
+@@ -6,7 +6,9 @@
+ from fractions import Fraction
+ from pathlib import Path
+ 
+-import av
++from manim._optional import optional
++
++av = optional("av")
+ import numpy as np
+ 
+ from manim._config.video_encoder import VideoEncoderSpec
+diff -r a/manim/utils/commands.py b/manim/utils/commands.py
+--- a/manim/utils/commands.py	2026-12-15 09:19:16.115043955 +0100
++++ b/manim/utils/commands.py	2026-12-15 09:19:16.118450767 +0100
+@@ -6,8 +6,10 @@
+ from subprocess import run
+ from typing import TypedDict
+ 
+-import av
++from manim._optional import optional
+ 
++av = optional("av")
++
+ from manim.typing import StrOrBytesPath
+ 
+ __all__ = [
