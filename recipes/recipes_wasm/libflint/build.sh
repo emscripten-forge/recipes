@@ -3,18 +3,23 @@
 libtoolize -f -c -i
 autoreconf -fi
 
+if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
+    host=wasm64-unknown-emscripten
+else
+    host=wasm32-unknown-emscripten
+fi
+
 emconfigure ./configure \
     CFLAGS="$CFLAGS -fPIC" \
     --prefix=$PREFIX \
-    --with-gmp=$PREFIX \
-    --with-mpfr=$PREFIX \
+    --with-gmp-include=$PREFIX/include \
+    --with-mpfr-include=$PREFIX/include \
     --disable-dependency-tracking \
     --enable-shared \
-    --host=wasm32-unknown-emscripten \
+    --enable-static \
+    --host=$host \
     --disable-assembly \
     --disable-pthread
 
-cat config.log
-
-make -j${CPU_COUNT} V=1
+make -j${CPU_COUNT}
 make install

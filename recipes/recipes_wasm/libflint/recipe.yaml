@@ -19,10 +19,10 @@ outputs:
     build:
     - ${{ compiler('c') }}
     - autoconf
+    - automake
     - libtool
     - m4
     - make
-    - gnuconfig
     host:
     - gmp-static
     - mpfr-static
@@ -33,17 +33,38 @@ outputs:
   inherit: libflint-build
   build:
     files:
-      exclude:
-      - lib/*.so
-  requirements:
-    run:
-    - ${{ pin_subpackage('libflint', exact=True) }}
-    run_exports:
-    - ${{ pin_subpackage('libflint', upper_bound='x.x') }}
+      include:
+      - include/
+      - lib/pkgconfig/
   tests:
   - package_contents:
       files:
       - include/flint/flint.h
+      - lib/pkgconfig/flint.pc
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+- package:
+    name: libflint-static
+    version: ${{ version }}
+  inherit: libflint-build
+  build:
+    files:
+      include:
+      - lib/*.a
+  requirements:
+    run:
+    - ${{ pin_subpackage('libflint-dev', exact=True) }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libflint.a
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 - package:
     name: libflint
@@ -53,14 +74,19 @@ outputs:
     files:
       include:
       - lib/*.so
+  requirements:
+    run_constraints:
+    - ${{ pin_subpackage('libflint-dev', exact=True) }}
+    run_exports:
+    - ${{ pin_subpackage('libflint', upper_bound='x.x') }}
   tests:
   - package_contents:
       files:
       - lib/libflint.so
-  # - script: generic-testing
-  #   requirements:
-  #    build:
-  #     - generic-testing
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 about:
   license: GPL-3.0-or-later OR LGPL-3.0-or-later
