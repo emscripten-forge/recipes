@@ -1,0 +1,553 @@
+Subject: [PATCH] Fix function pointer casts that trap on wasm
+
+Emscripten implements wasm function pointer calls through a table that is
+checked at run time: calling a function through a cast to a different
+signature traps with "function signature mismatch" (in a browser this
+surfaces as RuntimeError). Several places in GLib cast between function types
+with a different number of arguments:
+
+* GCompareFunc (2 arguments) <-> GCompareDataFunc (3 arguments), used by
+  g_array_sort(), g_ptr_array_sort(), g_list_sort() and friends;
+* GDestroyNotify (1 argument) -> GFunc (2 arguments), used by the
+  g_*_free_full() helpers;
+* (GCompareDataFunc) strcmp, which is int (*)(const char *, const char *);
+* interface init functions declared with one argument while GInterfaceInitFunc
+  takes two (the G_IMPLEMENT_INTERFACE() cast in gtype.h hides this from the
+  compiler, but the call still traps).
+
+Replace the casts with real wrapper functions, and give the interface init
+functions the full GInterfaceInitFunc signature. No behaviour change.
+---
+
+--- a/glib/garray.c
++++ b/glib/garray.c
+@@ -903,6 +903,23 @@
+   return farray;
+ }
+ 
++/* g_qsort_with_data() wants a 3-argument compare function; GCompareFunc and
++ * GCompareDataFunc have different signatures, so a cast between them traps on
++ * wasm. Wrap the user function instead of casting it. */
++typedef struct {
++  GCompareFunc func;
++} CompareFuncClosure;
++
++static int
++compare_func_closure (const void *a,
++                      const void *b,
++                      void       *user_data)
++{
++  CompareFuncClosure *closure = user_data;
++
++  return closure->func (a, b);
++}
++
+ /**
+  * g_array_sort:
+  * @array: a #GArray
+@@ -925,11 +942,15 @@
+ 
+   /* Don't use qsort as we want a guaranteed stable sort */
+   if (array->len > 0)
+-    g_qsort_with_data (array->data,
+-                       array->len,
+-                       array->elt_size,
+-                       (GCompareDataFunc)compare_func,
+-                       NULL);
++    {
++      CompareFuncClosure closure = { compare_func };
++
++      g_qsort_with_data (array->data,
++                         array->len,
++                         array->elt_size,
++                         compare_func_closure,
++                         &closure);
++    }
+ }
+ 
+ /**
+@@ -2413,11 +2434,15 @@
+ 
+   /* Don't use qsort as we want a guaranteed stable sort */
+   if (array->len > 0)
+-    g_qsort_with_data (array->pdata,
+-                       array->len,
+-                       sizeof (gpointer),
+-                       (GCompareDataFunc)compare_func,
+-                       NULL);
++    {
++      CompareFuncClosure closure = { compare_func };
++
++      g_qsort_with_data (array->pdata,
++                         array->len,
++                         sizeof (gpointer),
++                         compare_func_closure,
++                         &closure);
++    }
+ }
+ 
+ /* Please keep this doc-comment in sync with
+--- a/glib/glist.c
++++ b/glib/glist.c
+@@ -159,8 +159,16 @@
+ g_list_free_full (GList          *list,
+                   GDestroyNotify  free_func)
+ {
+-  g_list_foreach (list, (GFunc) free_func, NULL);
+-  g_list_free (list);
++  /* free_func is a GDestroyNotify (1 argument); g_list_foreach() would call
++   * it through a 2-argument GFunc, which traps on wasm. */
++  while (list)
++    {
++      GList *next = list->next;
++
++      free_func (list->data);
++      g_list_free_1 (list);
++      list = next;
++    }
+ }
+ 
+ /**
+@@ -1010,11 +1018,29 @@
+     }
+ }
+ 
++/* GFunc (2 arguments) and GCompareDataFunc (3 arguments) are different
++ * function types: a cast between them traps on wasm, so the sort/insert
++ * helpers below take the real 3-argument type and wrap the 2-argument
++ * GCompareFunc where needed. */
++typedef struct {
++  GCompareFunc func;
++} GListCompareClosure;
++
++static int
++g_list_compare_closure (const void *a,
++                        const void *b,
++                        void       *user_data)
++{
++  GListCompareClosure *closure = user_data;
++
++  return closure->func (a, b);
++}
++
+ static GList*
+-g_list_insert_sorted_real (GList    *list,
+-                           gpointer  data,
+-                           GFunc     func,
+-                           gpointer  user_data)
++g_list_insert_sorted_real (GList            *list,
++                           gpointer          data,
++                           GCompareDataFunc  func,
++                           gpointer          user_data)
+ {
+   GList *tmp_list = list;
+   GList *new_list;
+@@ -1029,13 +1055,13 @@
+       return new_list;
+     }
+   
+-  cmp = ((GCompareDataFunc) func) (data, tmp_list->data, user_data);
++  cmp = func (data, tmp_list->data, user_data);
+ 
+   while ((tmp_list->next) && (cmp > 0))
+     {
+       tmp_list = tmp_list->next;
+ 
+-      cmp = ((GCompareDataFunc) func) (data, tmp_list->data, user_data);
++      cmp = func (data, tmp_list->data, user_data);
+     }
+ 
+   new_list = _g_list_alloc0 ();
+@@ -1086,7 +1112,9 @@
+                       gpointer      data,
+                       GCompareFunc  func)
+ {
+-  return g_list_insert_sorted_real (list, data, (GFunc) func, NULL);
++  GListCompareClosure closure = { func };
++
++  return g_list_insert_sorted_real (list, data, g_list_compare_closure, &closure);
+ }
+ 
+ /**
+@@ -1117,14 +1145,14 @@
+                                 GCompareDataFunc  func,
+                                 gpointer          user_data)
+ {
+-  return g_list_insert_sorted_real (list, data, (GFunc) func, user_data);
++  return g_list_insert_sorted_real (list, data, func, user_data);
+ }
+ 
+ static GList *
+-g_list_sort_merge (GList     *l1, 
+-                   GList     *l2,
+-                   GFunc     compare_func,
+-                   gpointer  user_data)
++g_list_sort_merge (GList           *l1, 
++                   GList           *l2,
++                   GCompareDataFunc compare_func,
++                   gpointer         user_data)
+ {
+   GList list, *l, *lprev;
+   gint cmp;
+@@ -1134,7 +1162,7 @@
+ 
+   while (l1 && l2)
+     {
+-      cmp = ((GCompareDataFunc) compare_func) (l1->data, l2->data, user_data);
++      cmp = compare_func (l1->data, l2->data, user_data);
+ 
+       if (cmp <= 0)
+         {
+@@ -1157,9 +1185,9 @@
+ }
+ 
+ static GList * 
+-g_list_sort_real (GList    *list,
+-                  GFunc     compare_func,
+-                  gpointer  user_data)
++g_list_sort_real (GList           *list,
++                  GCompareDataFunc compare_func,
++                  gpointer         user_data)
+ {
+   GList *l1, *l2;
+   
+@@ -1217,7 +1245,9 @@
+ g_list_sort (GList        *list,
+              GCompareFunc  compare_func)
+ {
+-  return g_list_sort_real (list, (GFunc) compare_func, NULL);
++  GListCompareClosure closure = { compare_func };
++
++  return g_list_sort_real (list, g_list_compare_closure, &closure);
+ }
+ 
+ /**
+@@ -1250,7 +1280,7 @@
+                        GCompareDataFunc  compare_func,
+                        gpointer          user_data)
+ {
+-  return g_list_sort_real (list, (GFunc) compare_func, user_data);
++  return g_list_sort_real (list, compare_func, user_data);
+ }
+ 
+ /**
+--- a/glib/gslist.c
++++ b/glib/gslist.c
+@@ -146,7 +146,16 @@
+ g_slist_free_full (GSList         *list,
+ 		   GDestroyNotify  free_func)
+ {
+-  g_slist_foreach (list, (GFunc) free_func, NULL);
++  /* free_func is a GDestroyNotify (1 argument); g_slist_foreach() would call
++   * it through a 2-argument GFunc, which traps on wasm. */
++  while (list)
++    {
++      GSList *next = list->next;
++
++      free_func (list->data);
++      g_slist_free_1 (list);
++      list = next;
++    }
+   g_slist_free (list);
+ }
+ 
+@@ -838,11 +847,29 @@
+     }
+ }
+ 
++/* GFunc (2 arguments) and GCompareDataFunc (3 arguments) are different
++ * function types: a cast between them traps on wasm, so the sort/insert
++ * helpers below take the real 3-argument type and wrap the 2-argument
++ * GCompareFunc where needed. */
++typedef struct {
++  GCompareFunc func;
++} GSListCompareClosure;
++
++static int
++g_slist_compare_closure (const void *a,
++                         const void *b,
++                         void       *user_data)
++{
++  GSListCompareClosure *closure = user_data;
++
++  return closure->func (a, b);
++}
++
+ static GSList*
+-g_slist_insert_sorted_real (GSList   *list,
+-                            gpointer  data,
+-                            GFunc     func,
+-                            gpointer  user_data)
++g_slist_insert_sorted_real (GSList          *list,
++                            gpointer         data,
++                            GCompareDataFunc func,
++                            gpointer         user_data)
+ {
+   GSList *tmp_list = list;
+   GSList *prev_list = NULL;
+@@ -859,14 +886,14 @@
+       return new_list;
+     }
+ 
+-  cmp = ((GCompareDataFunc) func) (data, tmp_list->data, user_data);
++  cmp = func (data, tmp_list->data, user_data);
+ 
+   while ((tmp_list->next) && (cmp > 0))
+     {
+       prev_list = tmp_list;
+       tmp_list = tmp_list->next;
+ 
+-      cmp = ((GCompareDataFunc) func) (data, tmp_list->data, user_data);
++      cmp = func (data, tmp_list->data, user_data);
+     }
+ 
+   new_list = _g_slist_alloc ();
+@@ -910,7 +937,9 @@
+                        gpointer      data,
+                        GCompareFunc  func)
+ {
+-  return g_slist_insert_sorted_real (list, data, (GFunc) func, NULL);
++  GSListCompareClosure closure = { func };
++
++  return g_slist_insert_sorted_real (list, data, g_slist_compare_closure, &closure);
+ }
+ 
+ /**
+@@ -935,14 +964,14 @@
+                                  GCompareDataFunc  func,
+                                  gpointer          user_data)
+ {
+-  return g_slist_insert_sorted_real (list, data, (GFunc) func, user_data);
++  return g_slist_insert_sorted_real (list, data, func, user_data);
+ }
+ 
+ static GSList *
+-g_slist_sort_merge (GSList   *l1,
+-                    GSList   *l2,
+-                    GFunc     compare_func,
+-                    gpointer  user_data)
++g_slist_sort_merge (GSList          *l1,
++                    GSList          *l2,
++                    GCompareDataFunc compare_func,
++                    gpointer         user_data)
+ {
+   GSList list, *l;
+   gint cmp;
+@@ -951,7 +980,7 @@
+ 
+   while (l1 && l2)
+     {
+-      cmp = ((GCompareDataFunc) compare_func) (l1->data, l2->data, user_data);
++      cmp = compare_func (l1->data, l2->data, user_data);
+ 
+       if (cmp <= 0)
+         {
+@@ -970,9 +999,9 @@
+ }
+ 
+ static GSList *
+-g_slist_sort_real (GSList   *list,
+-                   GFunc     compare_func,
+-                   gpointer  user_data)
++g_slist_sort_real (GSList          *list,
++                   GCompareDataFunc compare_func,
++                   gpointer         user_data)
+ {
+   GSList *l1, *l2;
+ 
+@@ -1017,7 +1046,9 @@
+ g_slist_sort (GSList       *list,
+               GCompareFunc  compare_func)
+ {
+-  return g_slist_sort_real (list, (GFunc) compare_func, NULL);
++  GSListCompareClosure closure = { compare_func };
++
++  return g_slist_sort_real (list, g_slist_compare_closure, &closure);
+ }
+ 
+ /**
+@@ -1035,7 +1066,7 @@
+                         GCompareDataFunc  compare_func,
+                         gpointer          user_data)
+ {
+-  return g_slist_sort_real (list, (GFunc) compare_func, user_data);
++  return g_slist_sort_real (list, compare_func, user_data);
+ }
+ 
+ /**
+--- a/glib/gqueue.c
++++ b/glib/gqueue.c
+@@ -81,7 +81,11 @@
+ g_queue_free_full (GQueue        *queue,
+                   GDestroyNotify  free_func)
+ {
+-  g_queue_foreach (queue, (GFunc) free_func, NULL);
++  /* free_func is a GDestroyNotify (1 argument); g_queue_foreach() would call
++   * it through a 2-argument GFunc, which traps on wasm. */
++  while (queue->length > 0)
++    free_func (g_queue_pop_head (queue));
++
+   g_queue_free (queue);
+ }
+ 
+@@ -140,7 +144,8 @@
+   g_return_if_fail (queue != NULL);
+ 
+   if (free_func != NULL)
+-    g_queue_foreach (queue, (GFunc) free_func, NULL);
++    while (queue->length > 0)
++      free_func (g_queue_pop_head (queue));
+ 
+   g_queue_clear (queue);
+ }
+--- a/glib/gasyncqueue.c
++++ b/glib/gasyncqueue.c
+@@ -182,7 +182,10 @@
+       g_mutex_clear (&queue->mutex);
+       g_cond_clear (&queue->cond);
+       if (queue->item_free_func)
+-        g_queue_foreach (&queue->queue, (GFunc) queue->item_free_func, NULL);
++        /* GDestroyNotify takes one argument; going through
++         * g_queue_foreach()'s 2-argument GFunc traps on wasm. */
++        while (queue->queue.length > 0)
++          queue->item_free_func (g_queue_pop_head (&queue->queue));
+       g_queue_clear (&queue->queue);
+       g_free (queue);
+     }
+--- a/gio/gsettingsbackend.c
++++ b/gio/gsettingsbackend.c
+@@ -966,10 +966,20 @@
+  *
+  * Returns: a new #GTree
+  */
++/* strcmp() is a 2-argument function; g_tree_new_full() wants a 3-argument
++ * GCompareDataFunc, and casting between the two traps on wasm. */
++static gint
++g_settings_backend_compare_strings (gconstpointer a,
++                                    gconstpointer b,
++                                    gpointer      user_data)
++{
++  return strcmp (a, b);
++}
++
+ GTree *
+ g_settings_backend_create_tree (void)
+ {
+-  return g_tree_new_full ((GCompareDataFunc) strcmp, NULL,
++  return g_tree_new_full (g_settings_backend_compare_strings, NULL,
+                           g_free, g_settings_backend_variant_unref0);
+ }
+ 
+--- a/gio/gkeyfilesettingsbackend.c
++++ b/gio/gkeyfilesettingsbackend.c
+@@ -92,6 +92,16 @@
+                          g_io_extension_point_implement (G_SETTINGS_BACKEND_EXTENSION_POINT_NAME,
+                                                          g_define_type_id, "keyfile", EXTENSION_PRIORITY))
+ 
++/* strcmp() is a 2-argument function; g_tree_new_full() wants a 3-argument
++ * GCompareDataFunc, and casting between the two traps on wasm. */
++static gint
++compare_strings (gconstpointer a,
++                 gconstpointer b,
++                 gpointer      user_data)
++{
++  return strcmp (a, b);
++}
++
+ static void
+ compute_checksum (guint8        *digest,
+                   gconstpointer  contents,
+@@ -546,8 +556,7 @@
+       GKeyFile *keyfiles[2];
+       GTree *tree;
+ 
+-      tree = g_tree_new_full ((GCompareDataFunc) strcmp, NULL,
+-                              g_free, g_free);
++      tree = g_tree_new_full (compare_strings, NULL, g_free, g_free);
+ 
+       keyfiles[0] = kfsb->keyfile;
+       keyfiles[1] = g_key_file_new ();
+--- a/gio/gdbusobjectproxy.c
++++ b/gio/gdbusobjectproxy.c
+@@ -57,7 +57,8 @@
+   PROP_G_CONNECTION
+ };
+ 
+-static void dbus_object_interface_init (GDBusObjectIface *iface);
++static void dbus_object_interface_init (GDBusObjectIface *iface,
++                                 gpointer iface_data);
+ 
+ G_DEFINE_TYPE_WITH_CODE (GDBusObjectProxy, g_dbus_object_proxy, G_TYPE_OBJECT,
+                          G_ADD_PRIVATE (GDBusObjectProxy)
+@@ -344,7 +345,7 @@
+ }
+ 
+ static void
+-dbus_object_interface_init (GDBusObjectIface *iface)
++dbus_object_interface_init (GDBusObjectIface *iface, gpointer iface_data G_GNUC_UNUSED)
+ {
+   iface->get_object_path       = g_dbus_object_proxy_get_object_path;
+   iface->get_interfaces        = g_dbus_object_proxy_get_interfaces;
+--- a/gio/gdbusobjectskeleton.c
++++ b/gio/gdbusobjectskeleton.c
+@@ -66,7 +66,8 @@
+ 
+ static guint signals[LAST_SIGNAL] = {0};
+ 
+-static void dbus_object_interface_init (GDBusObjectIface *iface);
++static void dbus_object_interface_init (GDBusObjectIface *iface,
++                                 gpointer iface_data);
+ 
+ G_DEFINE_TYPE_WITH_CODE (GDBusObjectSkeleton, g_dbus_object_skeleton, G_TYPE_OBJECT,
+                          G_ADD_PRIVATE (GDBusObjectSkeleton)
+@@ -489,7 +490,7 @@
+ }
+ 
+ static void
+-dbus_object_interface_init (GDBusObjectIface *iface)
++dbus_object_interface_init (GDBusObjectIface *iface, gpointer iface_data G_GNUC_UNUSED)
+ {
+   iface->get_object_path = g_dbus_object_skeleton_get_object_path;
+   iface->get_interfaces  = g_dbus_object_skeleton_get_interfaces;
+--- a/gio/gdbusobjectmanagerserver.c
++++ b/gio/gdbusobjectmanagerserver.c
+@@ -106,7 +106,8 @@
+   PROP_OBJECT_PATH
+ };
+ 
+-static void dbus_object_manager_interface_init (GDBusObjectManagerIface *iface);
++static void dbus_object_manager_interface_init (GDBusObjectManagerIface *iface,
++                                 gpointer iface_data);
+ 
+ G_DEFINE_TYPE_WITH_CODE (GDBusObjectManagerServer, g_dbus_object_manager_server, G_TYPE_OBJECT,
+                          G_ADD_PRIVATE (GDBusObjectManagerServer)
+@@ -1086,7 +1087,7 @@
+ }
+ 
+ static void
+-dbus_object_manager_interface_init (GDBusObjectManagerIface *iface)
++dbus_object_manager_interface_init (GDBusObjectManagerIface *iface, gpointer iface_data G_GNUC_UNUSED)
+ {
+   iface->get_object_path = g_dbus_object_manager_server_get_object_path;
+   iface->get_objects     = g_dbus_object_manager_server_get_objects;
+--- a/gio/gdbusinterfaceskeleton.c
++++ b/gio/gdbusinterfaceskeleton.c
+@@ -75,7 +75,8 @@
+ 
+ static guint signals[LAST_SIGNAL] = {0};
+ 
+-static void     dbus_interface_interface_init                      (GDBusInterfaceIface    *iface);
++static void     dbus_interface_interface_init                      (GDBusInterfaceIface    *iface,
++                                 gpointer iface_data);
+ 
+ static void     set_object_path_locked                             (GDBusInterfaceSkeleton *interface_,
+                                                                     const gchar            *object_path);
+@@ -446,7 +447,7 @@
+ }
+ 
+ static void
+-dbus_interface_interface_init (GDBusInterfaceIface *iface)
++dbus_interface_interface_init (GDBusInterfaceIface *iface, gpointer iface_data G_GNUC_UNUSED)
+ {
+   iface->get_info    = _g_dbus_interface_skeleton_get_info;
+   iface->get_object  = g_dbus_interface_skeleton_get_object;

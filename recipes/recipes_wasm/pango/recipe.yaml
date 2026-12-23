@@ -1,0 +1,126 @@
+context:
+  name: pango
+  version: 1.56.3
+
+source:
+  url: https://download.gnome.org/sources/pango/1.56/${{ name }}-${{ version }}.tar.xz
+  sha256: 2606252bc25cd8d24e1b7f7e92c3a272b37acd6734347b73b47a482834ba2491
+  patches:
+  # pango-view / gen-script-for-lang are host tools; pango-view also needs
+  # -sDEFAULT_TO_CXX to link harfbuzz. Neither is usable in a browser.
+  - patches/0001-Skip-pango-view-and-gen-script-for-lang.patch
+  # Interface init functions must take GInterfaceInitFunc's two arguments,
+  # otherwise G_IMPLEMENT_INTERFACE()'s cast traps with "function signature
+  # mismatch" (pango_cairo_font_map_new() hits it immediately). The fontconfig
+  # font map also spawns a GThread, which aborts without -pthread; run its
+  # operations inline instead.
+  - patches/0002-Fix-function-pointer-casts-that-trap-on-wasm.patch
+
+build:
+  number: 0
+
+outputs:
+- staging:
+    name: pango-build
+  requirements:
+    build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - meson
+    - ninja
+    - pkg-config
+    host:
+    - libglib-static
+    - harfbuzz-static
+    - libcairo-static
+    - libfontconfig-static
+    - freetype-static
+    - fribidi-static
+    - libexpat-static
+    - libpng-static
+    - libpixman-static
+    - libffi-static
+    - libzlib-static
+  build:
+    script: build.sh
+
+#==============================================================================#
+
+- package:
+    name: libpango-static
+    version: ${{ version }}
+  inherit: pango-build
+  requirements:
+    host:
+    - libglib-static
+    - harfbuzz-static
+    - libcairo-static
+    - libfontconfig-static
+    - freetype-static
+    - fribidi-static
+    - libexpat-static
+    - libpng-static
+    - libpixman-static
+    - libffi-static
+    - libzlib-static
+    run:
+    - ${{ pin_compatible('libglib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('harfbuzz-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('libcairo-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libfontconfig-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('freetype-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('fribidi-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libexpat-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('libpng-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libpixman-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libffi-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libzlib-static', lower_bound='x.x', upper_bound='x.x') }}
+  tests:
+  - package_contents:
+      files:
+      - include/pango-1.0/pango/pango.h
+      - include/pango-1.0/pango/pangocairo.h
+      - include/pango-1.0/pango/pangofc-font.h
+      - include/pango-1.0/pango/pangoft2.h
+      - lib/libpango-1.0.a
+      - lib/libpangocairo-1.0.a
+      - lib/libpangoft2-1.0.a
+      - lib/pkgconfig/pango.pc
+      - lib/pkgconfig/pangocairo.pc
+  - script: generic-testing --allow-pthread
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+
+# Meta package for the static library
+- package:
+    name: pango-static
+    version: ${{ version }}
+  requirements:
+    run:
+    - ${{ pin_subpackage('libpango-static', exact=True) }}
+  tests:
+  - package_contents:
+      files: []
+
+#==============================================================================#
+
+about:
+  homepage: https://www.pango.org/
+  documentation: https://docs.gtk.org/Pango/
+  repository: https://gitlab.gnome.org/GNOME/pango
+  license: LGPL-2.1-or-later
+  license_file: COPYING
+  summary: Internationalized text handling
+  description: |
+    Pango is a library for laying out and rendering of text, with an emphasis
+    on internationalization. It can be used anywhere that text layout is
+    needed, though most of the layout work is done using a
+    script-independent model.
+
+extra:
+  recipe-maintainers:
+  - IsabelParedes
+  - anutosh491
