@@ -40,7 +40,6 @@ stopifnot(file.remove("xr_test.txt"))
 
 # run dependencies of the kernel
 stopifnot(identical(as.character(jsonlite::toJSON(list(a = 1), auto_unbox = TRUE)), '{"a":1}'))
-stopifnot(identical(as.character(glue::glue("{1 + 1}-x")), "2-x"))
 Stack <- R6::R6Class("Stack", public = list(
   items = list(),
   push = function(x) {
@@ -50,6 +49,10 @@ Stack <- R6::R6Class("Stack", public = list(
 ))
 stopifnot(length(Stack$new()$push(1)$push(2)$items) == 2)
 stopifnot(rlang::is_string("a"))
-stopifnot(is.character(repr::repr_text(df)))
+
+# hera, the package of the kernel's extension points
+stopifnot(hera::is_xeusr())
+stopifnot(hera::xeusr_has_capability("display"))
+hera::display(df)
 
 print("End of xeus-r kernel test")
