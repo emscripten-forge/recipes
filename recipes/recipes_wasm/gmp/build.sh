@@ -1,4 +1,9 @@
-echo "Building GMP"
+#!/bin/bash
+
+# Regenerate configure with the emscripten shared-library support from the
+# patched libtool.m4 installed by the libtool recipe.
+libtoolize -f -c -i
+autoreconf -fi
 
 # the workflow in the gmp makefile is to
 # first compile some "generator" programs
@@ -8,27 +13,22 @@ echo "Building GMP"
 # with emscripten. Therefore, we need to run them
 # with node instead of executing them directly.
 filename=Makefile.in
+sed -i 's#\./gen-#node ./gen-#g' "$filename"
 
-# Check the operating system
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    # macOS
-    sed -i '' 's#\./gen-#node ./gen-#g' "$filename"
-elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
-    # Linux
-    sed -i 's#\./gen-#node ./gen-#g' "$filename"
+if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
+    host=wasm64-unknown-emscripten
 else
-    echo "Unsupported OS: $OSTYPE"
-    exit 1
+    host=wasm32-unknown-emscripten
 fi
 
-echo "Building GMP Step 1"
-CC_FOR_BUILD=emcc CPP_FOR_BUILD=emcc HOST_CC=emcc  emconfigure ./configure \
+CC_FOR_BUILD=emcc CPP_FOR_BUILD=emcc HOST_CC=emcc emconfigure ./configure \
     CFLAGS="$CFLAGS -fPIC" \
-    --prefix=${PREFIX}  \
-    --disable-assembly  \
+    --prefix=${PREFIX} \
+    --disable-assembly \
     --enable-cxx \
-    --host=none \
-    # --enable-fat
+    --enable-shared \
+    --enable-static \
+    --host=$host
 
 emmake make -j${CPU_COUNT}
 emmake make install

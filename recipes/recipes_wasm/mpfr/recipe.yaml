@@ -2,40 +2,113 @@ context:
   name: mpfr
   version: 4.2.2
 
-package:
-  name: ${{ name }}-static
-  version: ${{ version }}
-
 source:
   url: https://ftp.gnu.org/gnu/mpfr/mpfr-${{ version }}.tar.gz
   sha256: 826cbb24610bd193f36fde172233fb8c009f3f5c2ad99f644d0dea2e16a20e42
 
 build:
-  number: 0
+  number: 1
 
-requirements:
-  build:
-  - ${{ compiler('c') }}
-  - libtool
-  - m4
-  - make
-  - gnuconfig
-  host:
-  - gmp-static
-  run:
-  - ${{ pin_compatible("gmp-static", lower_bound='x', upper_bound='x') }}
-
-tests:
-- package_contents:
-    files:
-    - include/mpf2mpfr.h
-    - include/mpfr.h
-    - lib/libmpfr.a
-    - lib/pkgconfig/mpfr.pc
-- script: generic-testing
+outputs:
+- staging:
+    name: mpfr-build
   requirements:
     build:
-    - generic-testing
+    - ${{ compiler('c') }}
+    - autoconf
+    - automake
+    - libtool
+    - m4
+    - make
+    host:
+    # Both gmp flavours are needed at build time: libmpfr.so links against
+    # libgmp.so, while libmpfr.a leaves the gmp symbols for the consumer.
+    - gmp
+    - gmp-dev
+    - gmp-static
+    ignore_run_exports:
+      from_package:
+      - gmp
+  build:
+    script: build.sh
+
+#==============================================================================#
+
+- package:
+    name: mpfr-dev
+    version: ${{ version }}
+  inherit: mpfr-build
+  build:
+    files:
+      include:
+      - include/
+      - lib/pkgconfig/
+      - share/
+  tests:
+  - package_contents:
+      files:
+      - include/mpf2mpfr.h
+      - include/mpfr.h
+      - lib/pkgconfig/mpfr.pc
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+
+- package:
+    name: mpfr-static
+    version: ${{ version }}
+  inherit: mpfr-build
+  build:
+    files:
+      include:
+      - lib/*.a
+  requirements:
+    host:
+    - gmp
+    - gmp-static
+    ignore_run_exports:
+      from_package:
+      - gmp
+    run:
+    - ${{ pin_subpackage('mpfr-dev', exact=True) }}
+    - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libmpfr.a
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+
+- package:
+    name: mpfr
+    version: ${{ version }}
+  inherit: mpfr-build
+  build:
+    files:
+      include:
+      - lib/*.so
+  requirements:
+    host:
+    - gmp
+    run_constraints:
+    - ${{ pin_subpackage('mpfr-dev', exact=True) }}
+    run_exports:
+    - ${{ pin_subpackage('mpfr', upper_bound='x') }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libmpfr.so
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 about:
   license: LGPL-3.0-only

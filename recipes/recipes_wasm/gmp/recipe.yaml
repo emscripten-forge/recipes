@@ -2,10 +2,6 @@ context:
   name: gmp
   version: 6.3.0
 
-package:
-  name: ${{ name }}-static
-  version: ${{ version }}
-
 source:
   url:
   - https://gmplib.org/download/gmp/gmp-${{ version }}.tar.bz2
@@ -13,29 +9,95 @@ source:
   sha256: ac28211a7cfb609bae2e2c8d6058d66c8fe96434f740cf6fe2e47b000d1c20cb
 
 build:
-  number: 0
+  number: 1
 
-requirements:
-  build:
-  - ${{ compiler('c') }}
-  - ${{ compiler('cxx') }}
-  - nodejs
-  - gnuconfig
-  - m4
-  - make
-  - autoconf
-
-tests:
-- package_contents:
-    files:
-    - include/gmp.h
-    - include/gmpxx.h
-    - lib/libgmp.a
-    - lib/libgmpxx.a
-- script: generic-testing
+outputs:
+- staging:
+    name: gmp-build
   requirements:
     build:
-    - generic-testing
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - autoconf
+    - automake
+    - libtool
+    - m4
+    - make
+    - nodejs
+  build:
+    script: build.sh
+
+#==============================================================================#
+
+- package:
+    name: gmp-dev
+    version: ${{ version }}
+  inherit: gmp-build
+  build:
+    files:
+      include:
+      - include/
+      - lib/pkgconfig/
+      - share/
+  tests:
+  - package_contents:
+      files:
+      - include/gmp.h
+      - include/gmpxx.h
+      - lib/pkgconfig/gmp.pc
+      - lib/pkgconfig/gmpxx.pc
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+
+- package:
+    name: gmp-static
+    version: ${{ version }}
+  inherit: gmp-build
+  build:
+    files:
+      include:
+      - lib/*.a
+  requirements:
+    run:
+    - ${{ pin_subpackage('gmp-dev', exact=True) }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libgmp.a
+      - lib/libgmpxx.a
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+
+- package:
+    name: gmp
+    version: ${{ version }}
+  inherit: gmp-build
+  build:
+    files:
+      include:
+      - lib/*.so
+  requirements:
+    run_constraints:
+    - ${{ pin_subpackage('gmp-dev', exact=True) }}
+    run_exports:
+    - ${{ pin_subpackage('gmp', upper_bound='x') }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libgmp.so
+      - lib/libgmpxx.so
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 about:
   license: GPL-2.0-or-later AND LGPL-3.0-or-later
