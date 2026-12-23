@@ -3,22 +3,12 @@ set -euxo pipefail
 
 cd "$SRC_DIR"
 export ZIG_GLOBAL_CACHE_DIR="${ZIG_GLOBAL_CACHE_DIR:-$SRC_DIR/zig-global-cache}"
-zig_command=""
-for candidate in "${ZIG:-}" "${CONDA_ZIG_BUILD:-}" zig; do
-    if [[ -n "$candidate" ]] && command -v "$candidate" >/dev/null; then
-        zig_command="$candidate"
-        break
-    fi
-done
-if [[ -z "$zig_command" ]]; then
-    echo "Cannot find the build-platform Zig compiler" >&2
-    exit 1
-fi
 
-"$zig_command" build \
+# ZIG_ARGS selects the wasm32/wasm64 emscripten target (compiler('zig')).
+zig build ${ZIG_ARGS} \
     -Demit-lib-vt=true -Demit-xcframework=false \
     --prefix "$PREFIX" --system "$SRC_DIR/vt-deps" \
-    -Dtarget=$ARCH-emscripten -Dcpu=baseline -Doptimize=fast \
+    -Dcpu=baseline -Doptimize=fast \
     -Dsimd=false -Dapp-runtime=none -Demit-exe=false \
     -Demit-docs=false -Demit-macos-app=false
 
