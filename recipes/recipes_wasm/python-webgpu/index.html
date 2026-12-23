@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>python-webgpu</title>
+<style>
+  body { margin: 0; display: flex; height: 100vh; font: 14px system-ui; background: #1e1e1e; color: #ddd; }
+  section { display: flex; flex-direction: column; gap: 8px; padding: 8px; box-sizing: border-box; min-width: 0; }
+  #edit { width: 42%; }
+  #view { flex: 1; }
+  textarea, pre { margin: 0; background: #111; color: #ddd; border: 1px solid #444; padding: 8px;
+    font: 13px/1.4 ui-monospace, monospace; }
+  textarea { flex: 1; resize: none; white-space: pre; tab-size: 4; }
+  canvas { width: 100%; height: auto; background: #000; }
+  pre { flex: 1; overflow: auto; white-space: pre-wrap; }
+  nav { display: flex; gap: 8px; align-items: center; }
+</style>
+<section id="edit">
+  <nav>
+    <button id="run" disabled title="Ctrl+Enter">Run</button>
+    <button id="stop" disabled>Stop</button>
+    <button id="reset" title="Back to the script of the site">Reset code</button>
+    <span id="state">Loading...</span>
+  </nav>
+  <textarea id="code" spellcheck="false" aria-label="Python code"></textarea>
+</section>
+<section id="view">
+  <canvas id="canvas" width="640" height="480"></canvas>
+  <pre id="output" aria-label="Output"></pre>
+</section>
+<script src="python-webgpu.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const code = $("code"), run = $("run"), stop = $("stop"), state = $("state"), output = $("output");
+let python, original = "";
+
+const show = (log) => (text) => {
+  log(text);
+  output.append(text.replace(/\x1b\[[0-9;]*m|\x1b\]8;[^\x1b]*\x1b\\/g, "") + "\n");  // no terminal here
+  output.scrollTop = output.scrollHeight;
+};
+
+async function runCode() {
+  if (run.disabled) return;
+  run.disabled = true;
+  stop.disabled = false;
+  delete document.body.dataset.status;
+  output.textContent = "";
+  state.textContent = "Running...";
+  localStorage.setItem("code", code.value);
+  let status = "error";
+  try {
+    python.FS.writeFile("/main.py", code.value);
+    if (await python._run_main() === 0) status = "ok";
+    state.textContent = status === "ok" ? "Done" : "Failed, see the output";
+    run.disabled = false;
+  } catch (error) {
+    // The interpreter itself crashed: only a reload brings it back.
+    console.error(error);
+    output.append(String(error));
+    state.textContent = "Crashed, reload the page";
+  }
+  stop.disabled = true;
+  document.body.dataset.status = status;
+}
+
+run.onclick = runCode;
+stop.onclick = () => { python.stopRequested = true; };
+$("reset").onclick = () => { code.value = original; localStorage.removeItem("code"); };
+code.onkeydown = (event) => {
+  if (event.key === "Enter" && event.ctrlKey) {
+    event.preventDefault();
+    runCode();
+  } else if (event.key === "Tab" && !event.shiftKey) {
+    event.preventDefault();
+    document.execCommand("insertText", false, "    ");  // keeps undo working
+  }
+};
+
+// site.zip holds the packages (python-webgpu unpacks it into /), main.py the script.
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const chunks = [];
+  let size = 0;
+  for (const reader = response.body.getReader(); ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.length;
+    state.textContent = `Downloading ${url}: ${(size / 1e6).toFixed(0)} MB`;
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+
+createPythonWebGPU({
+  print: show(console.log),
+  printErr: show(console.error),
+  preRun: [(Module) => {
+    Module.addRunDependency("site");
+    (async () => {
+      const [site, script] = await Promise.all([download("site.zip"), download("main.py")]);
+      Module.FS.writeFile("/site.zip", site);
+      Module.FS.writeFile("/main.py", script);
+      original = new TextDecoder().decode(script);
+      code.value = localStorage.getItem("code") ?? original;
+      state.textContent = "Unpacking...";
+      Module.removeRunDependency("site");
+    })().catch((error) => {
+      console.error(error);
+      state.textContent = String(error);
+      document.body.dataset.status = "error";
+    });
+  }],
+}).then((module) => {
+  python = module;
+  run.disabled = false;
+  runCode();
+});
+</script>
