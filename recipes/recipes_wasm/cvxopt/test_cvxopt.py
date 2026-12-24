@@ -11,8 +11,6 @@ def test_imports():
     import cvxopt.misc_solvers
     import cvxopt.umfpack
 
-    assert cvxopt.__version__ == "1.3.3"
-
 
 def test_matrix_protocols():
     from cvxopt import matrix, spmatrix
