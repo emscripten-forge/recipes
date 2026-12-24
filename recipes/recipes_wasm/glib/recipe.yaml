@@ -1,0 +1,83 @@
+context:
+  version: 2.80.5
+  major_minor: '2.80'
+
+package:
+  name: libglib-static
+  version: ${{ version }}
+
+source:
+  url: https://download.gnome.org/sources/glib/${{ major_minor }}/glib-${{ version
+    }}.tar.xz
+  sha256: 9f23a9de803c695bbfde7e37d6626b18b9a83869689dd79019bf3ae66c3e6771
+  # Patch from https://gist.github.com/kleisauke/acfa1c09522705efa5eb0541d2d00887
+  patches:
+  - patches/glib.patch
+  # Casts between function types with different signatures (GCompareFunc /
+  # GCompareDataFunc, GDestroyNotify / GFunc) and interface init functions
+  # declared with one argument instead of GInterfaceInitFunc's two make
+  # Emscripten trap with "function signature mismatch" at run time; replace
+  # them with wrappers and full signatures.
+  - patches/glib-funcptrs.patch
+
+build:
+  number: 0
+  # GLib installs a gdb auto-load helper .py; do not byte-compile it into the
+  # package, and drop anything else the interpreter leaves behind
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - pkg-config
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - meson
+  - packaging
+  host:
+  - zlib-static
+  - libffi-static
+  - pcre2-static>=10.43
+  run:
+  - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('libffi-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('pcre2-static', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- package_contents:
+    include:
+    - glib-2.0/glib.h
+    - glib-2.0/gio/gio.h
+    - glib-2.0/gobject/gobject.h
+    - glib-2.0/gmodule.h
+    lib:
+    - libglib-2.0.a
+    - libgio-2.0.a
+    - libgobject-2.0.a
+    - libgmodule-2.0.a
+    - libgthread-2.0.a
+# GLib has no non-threaded implementation: its mutexes, rwlocks and TLS go
+# through the POSIX pthread ABI (gthread-posix.c), so libglib-2.0.a carries
+# undefined pthread_* imports. Nothing is compiled with -pthread and no
+# thread is ever started; emscripten's single-threaded libc stubs them.
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://developer.gnome.org/glib/
+  license: LGPL-2.1-or-later
+  license_file: COPYING
+  summary: Provides core application building blocks for libraries and applications
+    written in C.
+  repository: https://gitlab.gnome.org/GNOME/glib
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
