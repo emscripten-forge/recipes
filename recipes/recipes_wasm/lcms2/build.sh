@@ -5,7 +5,7 @@ export CFLAGS="$CFLAGS -DCMS_NO_PTHREADS=1"
 
 emconfigure ./configure \
     --prefix=$PREFIX \
-    --host=wasm32-unknown-emscripten \
+    --host="${HOST}" \
     --disable-shared \
     --enable-static \
     --without-threads \

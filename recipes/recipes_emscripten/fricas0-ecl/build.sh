@@ -43,7 +43,7 @@ BUILD_ARCH="${BUILD:-$(${CC_FOR_BUILD:-gcc} -dumpmachine 2>/dev/null \
 export USER_LDFLAGS="-sTOTAL_STACK=32mb -s INITIAL_HEAP=512mb -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=4gb -s FORCE_FILESYSTEM=1"
 
 emconfigure ./configure \
-  --host=wasm32-unknown-emscripten \
+  --host="${HOST}" \
   --build="${BUILD_ARCH}" \
   --with-cross-config="${SRC_DIR}/src/util/wasm32-unknown-emscripten.cross_config" \
   --prefix="${PREFIX}" \

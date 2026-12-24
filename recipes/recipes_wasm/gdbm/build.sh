@@ -12,7 +12,7 @@ emconfigure ./configure \
     ${CONFIGURE_ARGS:-} \
     --prefix="${PREFIX}" \
     --build=$(./build-aux/config.guess) \
-    --host=wasm32-unknown-emscripten \
+    --host="${HOST}" \
     --disable-shared \
     --enable-static \
     --enable-libgdbm-compat \
