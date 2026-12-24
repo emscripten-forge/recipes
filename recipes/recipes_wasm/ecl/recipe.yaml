@@ -1,0 +1,65 @@
+context:
+  name: ecl
+  version: 26.5.5
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://common-lisp.net/project/ecl/static/files/release/ecl-${{ version }}.tgz
+  sha256: "a01a5bcda8c5b73e59dda3494fd13e5fec5db6aa1dad782c3cc3bb57f1633435"
+  patches:
+  - patches/0001-Build-for-wasm32-and-wasm64.patch
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler("c") }}
+  - m4
+  - make
+  - pkg-config
+  host:
+  - gmp-static
+  - libgc-static
+  run:
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('libgc-static', lower_bound='x.x', upper_bound='x.x') }}
+
+tests:
+- package_contents:
+    files:
+    - bin/ecl.js
+    - bin/ecl.wasm
+    - bin/ecl.html
+    - bin/ecl-config
+    - lib/libecl.a
+- script:
+  - node $PREFIX/bin/ecl.js -v
+  - node $PREFIX/bin/ecl.js --eval "(progn (princ (car '(1 2))) (terpri) (quit))"
+  requirements:
+    build:
+    - nodejs
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: LGPL-2.1-or-later
+  license_file: LICENSE
+  summary: Embeddable Common-Lisp
+  homepage: https://ecl.common-lisp.dev/
+
+extra:
+  recipe-maintainers:
+  - wangyenshu
+  # ECL relies on Binaryen's --spill-pointers pass so that the Boehm GC
+  # can see pointers held in wasm locals. That pass does not support
+  # memory64 (Binaryen's ABI::getStackSpace only handles 32-bit pointers).
+  ci:
+    platforms:
+      emscripten-wasm32: true
+      emscripten-wasm64: false
