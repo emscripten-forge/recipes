@@ -1,0 +1,128 @@
+# canvas-host: OffscreenCanvas transfer, WebGL2 contexts and input events for xeus
+# kernels running in a JupyterLite worker.
+
+context:
+  version: 0.4.0
+
+source:
+  url: https://github.com/Alex-PLACET/canvas-host/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 83c8b661152f4cee2053f74f87eb43f0f1cb0f7b45e70429d4f326649d942bd9
+
+build:
+  number: 0
+
+outputs:
+# The shared library: a side module for kernels that load canvas-host at run time
+# (xeus-cpp).
+- package:
+    name: canvas-host
+    version: ${{ version }}
+  build:
+    script:
+      env:
+        BUILD_SHARED_LIBS: "ON"
+      file: build.sh
+  requirements:
+    build:
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+    - nodejs
+    host:
+    - xeus
+    - nlohmann_json
+    - nlohmann_json-abi
+    run_exports:
+    - ${{ pin_subpackage('canvas-host', upper_bound='x.x') }}
+  tests:
+  - package_contents:
+      files:
+      - include/canvas_host/canvas_host.h
+      - include/canvas_host/canvas_host.hpp
+      - include/canvas_host/version.h
+      - lib/libcanvas_host_c.so
+  # Kernels resolve these through ctypes when they load the side module, so a missing one
+  # only shows up as an import error in a notebook.
+  - script:
+    - |
+      node -e '
+        const fs = require("fs");
+        const wasm = new WebAssembly.Module(fs.readFileSync(process.env.PREFIX + "/lib/libcanvas_host_c.so"));
+        const exported = new Set(WebAssembly.Module.exports(wasm).map(e => e.name));
+        for (const name of ["canvas_host_attach_worker", "canvas_host_send_binary", "canvas_host_try_send_binary"]) {
+          if (!exported.has(name)) throw new Error(name + " is not exported");
+        }
+      '
+    requirements:
+      build:
+      - nodejs
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+# The static library and the CMake package: linked into a kernel's main module
+# (xeus-python), because the kernel owns the OffscreenCanvas registry.
+- package:
+    name: canvas-host-static
+    version: ${{ version }}
+  build:
+    script:
+      env:
+        BUILD_SHARED_LIBS: "OFF"
+      file: build.sh
+  requirements:
+    build:
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+    - nodejs
+    host:
+    - xeus
+    - nlohmann_json
+    - nlohmann_json-abi
+  tests:
+  - package_contents:
+      files:
+      - include/canvas_host/canvas_host.h
+      - include/canvas_host/canvas_host.hpp
+      - include/canvas_host/version.h
+      - lib/libcanvas_host_c.a
+      - lib/cmake/canvas-host/canvas-host-config.cmake
+      - lib/cmake/canvas-host/canvas-host-targets.cmake
+  # Links the library into a node program and drives it against a simulated page. Package
+  # contents cannot show this: under wasm64 a helper that mishandles its pointers still
+  # links, and fails on the first call.
+  - script:
+    - bash runtime_test.sh
+    requirements:
+      build:
+      - ${{ compiler('cxx') }}
+      - nodejs >=24
+      run:
+      - nlohmann_json
+    files:
+      recipe:
+      - runtime_test.sh
+      - runtime_test.cpp
+      - runtime_test.cjs
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+about:
+  homepage: https://github.com/Alex-PLACET/canvas-host
+  repository: https://github.com/Alex-PLACET/canvas-host
+  license: BSD-3-Clause
+  license_family: BSD-3
+  license_file: LICENSE
+  summary: Canvas host for xeus kernels and JupyterLite
+  description: |
+    canvas-host manages browser canvases for xeus kernels: it transfers an
+    OffscreenCanvas to the kernel worker, creates WebGL2 contexts on it, resizes it,
+    and forwards normalized pointer, wheel and keyboard events back to the kernel.
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
