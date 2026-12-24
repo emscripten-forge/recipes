@@ -1,3 +1,5 @@
+from importlib.metadata import version
+
 import highspy
 
 
@@ -8,7 +10,7 @@ def test_import_highspy():
 
 def test_version():
     h = highspy.Highs()
-    assert h.version() == "1.16.0"
+    assert h.version() == version("highspy")
 
 
 def test_minimize_free_variables():
