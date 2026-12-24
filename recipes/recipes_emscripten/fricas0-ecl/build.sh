@@ -42,8 +42,17 @@ BUILD_ARCH="${BUILD:-$(${CC_FOR_BUILD:-gcc} -dumpmachine 2>/dev/null \
 
 export USER_LDFLAGS="-sTOTAL_STACK=32mb -s INITIAL_HEAP=512mb -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=4gb -s FORCE_FILESYSTEM=1"
 
+if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
+  host="wasm64-unknown-emscripten"
+elif [[ "${target_platform}" == "emscripten-wasm32" ]]; then
+  host="wasm32-unknown-emscripten"
+else
+  echo "Unsupported target_platform: ${target_platform}" >&2
+  exit 1
+fi
+
 emconfigure ./configure \
-  --host=wasm32-unknown-emscripten \
+  --host="${host}" \
   --build="${BUILD_ARCH}" \
   --with-cross-config="${SRC_DIR}/src/util/wasm32-unknown-emscripten.cross_config" \
   --prefix="${PREFIX}" \

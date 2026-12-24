@@ -54,9 +54,18 @@ ac_cv_func_getpgrp_void=yes
 rb_cv_stack_grow_dir=-1
 EOF
 
+if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
+    host="wasm64-unknown-emscripten"
+elif [[ "${target_platform}" == "emscripten-wasm32" ]]; then
+    host="wasm32-unknown-emscripten"
+else
+    echo "Unsupported target_platform: ${target_platform}" >&2
+    exit 1
+fi
+
 emconfigure ./configure \
     --cache-file=config.cache \
-    --host=wasm32-unknown-emscripten \
+    --host="${host}" \
     --build="$(./config.guess)" \
     --prefix="${PREFIX}" \
     --disable-pthread \
