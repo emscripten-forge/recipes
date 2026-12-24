@@ -13,7 +13,7 @@ autoreconf -fi
 # with emscripten. Therefore, we need to run them
 # with node instead of executing them directly.
 filename=Makefile.in
-sed -i 's#\./gen-#node ./gen-#g' "$filename"
+sed -i.bak 's#\./gen-#node ./gen-#g' "$filename"
 
 if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
     host=wasm64-unknown-emscripten
