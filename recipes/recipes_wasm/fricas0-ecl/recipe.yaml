@@ -8,6 +8,8 @@ package:
 source:
 - url: https://common-lisp.net/project/ecl/static/files/release/ecl-${{ version }}.tgz
   sha256: "a01a5bcda8c5b73e59dda3494fd13e5fec5db6aa1dad782c3cc3bb57f1633435"
+  patches:
+  - patches/0001-Build-for-wasm32-and-wasm64.patch
 - git: https://github.com/wangyenshu/fricas0-web-assets.git
   target_directory: web
 
@@ -17,16 +19,18 @@ build:
 requirements:
   build:
   - ${{ compiler("c") }}
+  - m4
   - make
   - pkg-config
   - gcc
   - gxx
   host:
   - gmp-static
-  - libffi-static
-  - libgc
-  - libatomic_ops-static
+  - libgc-static
   - fricas0-data
+  run:
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('libgc-static', lower_bound='x.x', upper_bound='x.x') }}
 
 tests:
 - package_contents:
@@ -34,7 +38,16 @@ tests:
     - bin/fricas0/ecl.js
     - bin/fricas0/ecl.wasm
     - bin/fricas0/ecl.html
-    - libecl.a
+    - bin/fricas0/ecl.data
+    - bin/fricas0/ecl.data.js
+    - bin/fricas0/fricas.html
+    - bin/fricas0/ecl-worker.js
+    - bin/fricas0/fricas-init.js
+    - lib/libecl.a
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
 
 about:
   license: LGPL-2.1-or-later
@@ -46,3 +59,10 @@ extra:
   recipe-maintainers:
   - oldk1331
   - wangyenshu
+  # ECL relies on Binaryen's --spill-pointers pass so that the Boehm GC
+  # can see pointers held in wasm locals. That pass does not support
+  # memory64 (Binaryen's ABI::getStackSpace only handles 32-bit pointers).
+  ci:
+    platforms:
+      emscripten-wasm32: true
+      emscripten-wasm64: false
