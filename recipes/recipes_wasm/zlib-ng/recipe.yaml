@@ -1,0 +1,120 @@
+context:
+  version: 2.3.3
+  # ZLIB_VERSION in zlib.h.in, used for the compat outputs that stand in for zlib:
+  # https://github.com/zlib-ng/zlib-ng/blob/2.3.3/zlib.h.in#L61
+  zlib_api: 1.3.1
+
+build:
+  # The compat outputs are versioned after zlib_api: do not reset the build
+  # number unless zlib_api changes.
+  number: 0
+
+source:
+  url: https://github.com/zlib-ng/zlib-ng/archive/refs/tags/${{ version }}.tar.gz
+  sha256: f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
+
+outputs:
+  # Native zlib-ng API (zng_ prefix, libz-ng), as on conda-forge.
+  - package:
+      name: zlib-ng
+      version: ${{ version }}
+    build:
+      script:
+        file: build.sh
+        env:
+          ZLIB_COMPAT: "OFF"
+    requirements:
+      build:
+        - ${{ compiler("c") }}
+        - cmake
+        - ninja
+      run_exports:
+        - ${{ pin_subpackage('zlib-ng', upper_bound='x.x') }}
+    tests:
+      - package_contents:
+          files:
+            - include/zlib-ng.h
+            - include/zconf-ng.h
+            - lib/libz-ng.so
+            - lib/libz-ng.a
+            - lib/pkgconfig/zlib-ng.pc
+          strict: false
+      - script:
+          - generic-testing
+        requirements:
+          build:
+            - generic-testing
+
+  # zlib-compatible API (ZLIB_COMPAT=ON), static only. Like conda-forge's
+  # compat outputs it reuses the zlib package names, so it is a drop-in for
+  # libzlib-static (e.g. under libarchive). It is versioned after the zlib API
+  # it implements and down-prioritized, so the solver only picks it when asked:
+  #   host:
+  #     - libzlib-static * ng*
+  - package:
+      name: libzlib-static
+      version: ${{ zlib_api }}
+    build:
+      string: ng${{ version | replace(".", "") }}_h${{ hash }}_${{ build_number }}
+      variant:
+        down_prioritize_variant: 1
+      script:
+        file: build.sh
+        env:
+          ZLIB_COMPAT: "ON"
+    requirements:
+      build:
+        - ${{ compiler("c") }}
+        - cmake
+        - ninja
+    tests:
+      - package_contents:
+          files:
+            - include/zlib.h
+            - include/zconf.h
+            - include/zlib_name_mangling.h
+            - lib/libz.a
+            - lib/pkgconfig/zlib.pc
+      - script:
+          - test ! -e $PREFIX/lib/libz.so
+          - grep -q 'ZLIB_VERSION "${{ zlib_api }}.zlib-ng"' $PREFIX/include/zlib.h
+      - script:
+          - generic-testing
+        requirements:
+          build:
+            - generic-testing
+      - script: build_tests.sh
+        requirements:
+          build:
+            - ${{ compiler("c") }}
+            - nodejs
+        files:
+          recipe:
+            - build_tests.sh
+            - tests/
+
+  - package:
+      name: zlib-static
+      version: ${{ zlib_api }}
+    build:
+      string: ng${{ version | replace(".", "") }}_h${{ hash }}_${{ build_number }}
+      variant:
+        down_prioritize_variant: 1
+    requirements:
+      run:
+        - ${{ pin_subpackage('libzlib-static', exact=True) }}
+    tests:
+      - package_contents:
+          files: []
+
+about:
+  homepage: https://github.com/zlib-ng/zlib-ng
+  repository: https://github.com/zlib-ng/zlib-ng
+  license: Zlib
+  license_family: Other
+  license_file: LICENSE.md
+  summary: zlib data compression library for the next generation systems
+
+extra:
+  recipe-maintainers:
+    - martinRenou
