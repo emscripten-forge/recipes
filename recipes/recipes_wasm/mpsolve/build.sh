@@ -18,26 +18,39 @@ grep -Fq 'extern void yyerror(void*,void*,const char*);' \
   "$YACC_PARSER"
 
 # Force regeneration from the corrected grammar instead of compiling the
-# incompatible parser files.
+# incompatible parser files shipped in the release tarball.
 rm -f \
   src/libmps/monomial/yacc-parser.c \
   src/libmps/monomial/yacc-parser.h
 
-export CPPFLAGS="-I${PREFIX}/include"
-export LDFLAGS="-L${PREFIX}/lib"
-export CXXFLAGS="-std=c++11"
-export CFLAGS="-Wno-implicit-function-declaration"
+# wasm is single-threaded and emscripten's pthread_create is a stub, so force
+# the thread pool to one worker: mps_thread_pool_assign() then runs each job
+# synchronously instead of queueing it for a worker thread that will never run.
+sed -i \
+  -e 's/cores = sysconf (_SC_NPROCESSORS_ONLN);/cores = 1;/' \
+  -e 's/cores = 8;/cores = 1;/' \
+  src/libmps/system/threading.c
+grep -q 'cores = 1;' src/libmps/system/threading.c
+
+export CPPFLAGS="${CPPFLAGS:-} -I${PREFIX}/include"
+export LDFLAGS="${LDFLAGS:-} -L${PREFIX}/lib"
+export CXXFLAGS="${CXXFLAGS:-} -std=c++11 -fPIC"
+export CFLAGS="${CFLAGS:-} -Wno-implicit-function-declaration -fPIC"
 export YACC="bison -y"
 
 disable_examples=xyes emconfigure ./configure \
-    --build=i686-pc-linux-gnu \
-    --host=wasm32-unknown-emscripten \
+    --build=${BUILD} \
+    --host=${HOST} \
     --disable-shared \
     --enable-static \
     --disable-examples \
+    --disable-ui \
+    --disable-documentation \
     --prefix="${PREFIX}"
 
-emmake make -j8
+emmake make -j${CPU_COUNT:-4}
 emmake make install
 
-cp src/mpsolve/mpsolve.wasm "${PREFIX}/bin/"
+# The package is the static library; the MPSolve command-line program is not
+# part of it.
+rm -rf "${PREFIX}/bin/mpsolve" "${PREFIX}/bin/mpsolve.wasm"
