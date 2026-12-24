@@ -1,0 +1,27 @@
+--- a/apps/group/include/permlib.h
++++ b/apps/group/include/permlib.h
+@@ -52,12 +52,20 @@
+ #pragma GCC diagnostic pop
+ #endif
+ 
+-// TEMPORARY FIX:
+-// permlib uses std::set in OrbitSet where Vector can sneak in as a key
+-namespace std {
++// permlib uses std::set in OrbitSet where Vector can sneak in as a key.
++// Provide the lexicographic operator< rather than specializing std::less:
++// libc++ 22 maps std::less<T> to std::less<void> for transparent tree
++// lookup via __make_transparent<_Tp, less<_Tp>> before consulting the
++// specialization, so a specialized std::less loses its semantics and falls
++// back to a nonexistent built-in operator<.  A free operator< found by ADL
++// serves both std::less<Vector> and the transparent std::less<void>.
++namespace pm {
+ 
+ template <typename E>
+-struct less<pm::Vector<E>> : polymake::operations::lex_less { };
++inline bool operator< (const Vector<E>& l, const Vector<E>& r)
++{
++   return lex_compare(l, r) == cmp_lt;
++}
+ 
+ }
+ 
