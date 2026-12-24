@@ -1,0 +1,136 @@
+diff --git a/src/aclocal.m4 b/src/aclocal.m4
+index 4393b8a..fca263c 100644
+--- a/src/aclocal.m4
++++ b/src/aclocal.m4
+@@ -567,24 +567,21 @@ case "${host}" in
+                 ECL_ADD_FEATURE([android])
+                 ECL_ADD_FEATURE(unix)
+                 ;;
+-        wasm32-unknown-emscripten)
++        wasm32-unknown-emscripten|wasm64-unknown-emscripten)
+                 # Non-zero optimization levels seem to be slower in
+                 # combination with the binaryen spill-pointers pass.
+                 CFLAGS="${CFLAGS} -DECL_C_COMPATIBLE_VARIADIC_DISPATCH -O0"
+                 # The default stack size is 64KB, that's too little
+                 # for ECL. The spill-pointers pass is needed for the
+                 # gc to find pointers on the stack.
+-                LDFLAGS="${LDFLAGS} -sSTACK_SIZE=1048576 -sBINARYEN_EXTRA_PASSES=--spill-pointers"
++                LDFLAGS="${LDFLAGS} -sSTACK_SIZE=1048576"
+                 ECL_MIN="ecl_min.html"
+                 EXEEXT=".html"
+                 enable_threads='no'
+                 enable_libffi='no'
+-                enable_gmp='portable'
+-                with_c_gmp=yes
+                 SHARED_LDFLAGS="-shared -sSIDE_MODULE ${LDFLAGS}"
+                 BUNDLE_LDFLAGS="-shared -sSIDE_MODULE ${LDFLAGS}"
+                 PROGRAM_LDFLAGS="-sMAIN_MODULE -sERROR_ON_UNDEFINED_SYMBOLS=0 ${LDFLAGS}"
+-                INSTALL_TARGET='flatinstall'
+                 AC_DEFINE([ECL_C_COMPATIBLE_VARIADIC_DISPATCH], [], [Do the fixed and optional arguments of a variadic function use a different calling convention?])
+                 ECL_ADD_FEATURE(c-compatible-variadic-dispatch)
+                 ECL_ADD_FEATURE(emscripten)
+diff --git a/src/configure b/src/configure
+index e197ef2..a978f87 100755
+--- a/src/configure
++++ b/src/configure
+@@ -6552,24 +6552,21 @@ LSP_FEATURES="${LSP_FEATURES} :android"
+ LSP_FEATURES="${LSP_FEATURES} :unix"
+ 
+                 ;;
+-        wasm32-unknown-emscripten)
++        wasm32-unknown-emscripten|wasm64-unknown-emscripten)
+                 # Non-zero optimization levels seem to be slower in
+                 # combination with the binaryen spill-pointers pass.
+                 CFLAGS="${CFLAGS} -DECL_C_COMPATIBLE_VARIADIC_DISPATCH -O0"
+                 # The default stack size is 64KB, that's too little
+                 # for ECL. The spill-pointers pass is needed for the
+                 # gc to find pointers on the stack.
+-                LDFLAGS="${LDFLAGS} -sSTACK_SIZE=1048576 -sBINARYEN_EXTRA_PASSES=--spill-pointers"
++                LDFLAGS="${LDFLAGS} -sSTACK_SIZE=1048576"
+                 ECL_MIN="ecl_min.html"
+                 EXEEXT=".html"
+                 enable_threads='no'
+                 enable_libffi='no'
+-                enable_gmp='portable'
+-                with_c_gmp=yes
+                 SHARED_LDFLAGS="-shared -sSIDE_MODULE ${LDFLAGS}"
+                 BUNDLE_LDFLAGS="-shared -sSIDE_MODULE ${LDFLAGS}"
+                 PROGRAM_LDFLAGS="-sMAIN_MODULE -sERROR_ON_UNDEFINED_SYMBOLS=0 ${LDFLAGS}"
+-                INSTALL_TARGET='flatinstall'
+ 
+ printf "%s\n" "#define ECL_C_COMPATIBLE_VARIADIC_DISPATCH /**/" >>confdefs.h
+ 
+@@ -11875,6 +11872,14 @@ fi
+ 
+ LSP_FEATURES="${LSP_FEATURES} :${ARCHITECTURE}"
+ 
++case "${host}" in
++        wasm32-unknown-emscripten|wasm64-unknown-emscripten)
++                # The spill-pointers pass is needed for the gc to find
++                # pointers on the stack, but it cannot run on the trivial
++                # link test programs used during configure.
++                LDFLAGS="${LDFLAGS} -sBINARYEN_EXTRA_PASSES=--spill-pointers"
++                ;;
++esac
+ 
+ ac_config_files="$ac_config_files bare.lsp lsp/load.lsp clos/load.lsp cmp/load.lsp ../Makefile Makefile c/Makefile doc/Makefile doc/ecl.man doc/ecl-config.man ecl/configpre.h:h/config.h.in ecl/configpre-int.h:h/config-internal.h.in bin/ecl-config.pre:util/ecl-config lsp/config.lsp:lsp/config.lsp.in compile.pre:compile.lsp.in cmp/cmpdefs.pre:cmp/cmpdefs.lsp tests/config.lsp tests/Makefile c/ecl_features.h"
+ 
+diff --git a/src/configure.ac b/src/configure.ac
+index af6f149..51661b7 100644
+--- a/src/configure.ac
++++ b/src/configure.ac
+@@ -946,6 +946,15 @@ fi
+ 
+ ECL_ADD_FEATURE(${ARCHITECTURE})
+ 
++case "${host}" in
++        wasm32-unknown-emscripten|wasm64-unknown-emscripten)
++                # The spill-pointers pass is needed for the gc to find
++                # pointers on the stack, but it cannot run on the trivial
++                # link test programs used during configure.
++                LDFLAGS="${LDFLAGS} -sBINARYEN_EXTRA_PASSES=--spill-pointers"
++                ;;
++esac
++
+ AC_CONFIG_FILES([
+   bare.lsp
+   lsp/load.lsp
+diff --git a/src/util/ecl-config b/src/util/ecl-config
+index 30f62b3..e413b57 100644
+--- a/src/util/ecl-config
++++ b/src/util/ecl-config
+@@ -36,5 +36,5 @@ if test "$echo_cflags" = "yes"; then
+ fi
+ 
+ if test "$echo_ldflags" = "yes"; then
+-  echo "@ECL_LDRPATH@ -L@libdir\@ $LDFLAGS @LDFLAGS@ @GMP_LDFLAGS@ @LIBS@"
++  echo "@ECL_LDRPATH@ -L@libdir\@ $LDFLAGS @CORE_LIBS@ @FASL_LIBS@ @LDFLAGS@ @GMP_LDFLAGS@ @LIBS@"
+ fi
+diff --git a/src/util/wasm64-unknown-emscripten.cross_config b/src/util/wasm64-unknown-emscripten.cross_config
+new file mode 100644
+index 0000000..b2eb199
+--- /dev/null
++++ b/src/util/wasm64-unknown-emscripten.cross_config
+@@ -0,0 +1,22 @@
++CL_FIXNUM_TYPE=long
++CL_FIXNUM_BITS=64
++CL_FIXNUM_MAX=2305843009213693951L
++CL_FIXNUM_MIN=-2305843009213693952L
++CL_SHORT_BITS=16
++CL_INT_BITS=32
++CL_LONG_BITS=64
++ECL_STACK_DIR=down
++ECL_BIGENDIAN=no
++ECL_NEWLINE=LF
++ECL_FILE_CNT=0
++ECL_STDINT_HEADER="#include <stdint.h>"
++ECL_UINT8_T=uint8_t
++ECL_UINT16_T=uint16_t
++ECL_UINT32_T=uint32_t
++ECL_UINT64_T=uint64_t
++ECL_INT8_T=int8_t
++ECL_INT16_T=int16_t
++ECL_INT32_T=int32_t
++ECL_INT64_T=int64_t
++ECL_LONG_LONG_BITS=64
++ECL_WORKING_ENVIRON=yes

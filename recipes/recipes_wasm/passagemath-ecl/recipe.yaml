@@ -1,5 +1,5 @@
 context:
-  version: 10.8.15
+  version: 10.8.17
 
 package:
   name: passagemath-ecl
@@ -7,12 +7,14 @@ package:
 
 source:
 - url: https://pypi.org/packages/source/p/passagemath-ecl/passagemath_ecl-${{ version }}.tar.gz
-  sha256: 825984fb177a71862a0268f5ac9b9258c465b37f6d12e57b864233fe11227400
+  sha256: b3c154562ca319e14e651014f34bc8d25ea027d314a57a746a3f2b78d62bf7e1
 
 build:
   script: |
+    # ECL's ecl-config passes -sBINARYEN_EXTRA_PASSES=--spill-pointers;
+    # keep the wasm name section so the pass can find __stack_pointer.
+    export EMCC_CFLAGS="${EMCC_CFLAGS//-g0/-g}"
     export ECL_CONFIG="${PREFIX}/bin/ecl-config"
-    sed -i.bak "s/'gsl', 'ecl'/'ecl',/" setup.py
     ${{ PYTHON }} -m pip install .
   number: 0
 
@@ -20,7 +22,7 @@ requirements:
   build:
   - python
   - crossenv >=1.2
-  - cross-python_emscripten-wasm32
+  - cross-python_${{ target_platform }}
   - ${{ compiler("c") }}
   - ${{ compiler("cxx") }}
   - pip
@@ -31,16 +33,18 @@ requirements:
   - pkgconfig
   - passagemath-abi == ${{ version }}
   host:
+  - python-dev
   - python
-  - ecl
+  - ecl-static
   - gmp-static
-  - libgc
+  - libgc-static
   - passagemath-categories
   run:
   - python
   - cysignals
   - passagemath-categories
   - passagemath-environment
+  - ${{ pin_compatible('ecl-static', lower_bound='x.x', upper_bound='x.x') }}
 
 tests:
 - script: pytester
@@ -53,6 +57,10 @@ tests:
     run:
     - pytester-run
     - passagemath-repl
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
 
 about:
   license: GPL-2.0-or-later
@@ -69,3 +77,9 @@ extra:
       - test_passagemath_ecl.py
   recipe-maintainers:
   - mkoeppe
+  # Depends on ecl-static, which is wasm32-only (Binaryen's
+  # --spill-pointers pass for the Boehm GC has no memory64 support).
+  ci:
+    platforms:
+      emscripten-wasm32: true
+      emscripten-wasm64: false
