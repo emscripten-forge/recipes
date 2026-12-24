@@ -1,0 +1,70 @@
+context:
+  version: 0.1.0
+
+package:
+  name: python-webgpu
+  version: ${{ version }}
+
+source:
+- path: main.cpp
+- path: gen_sigs.py
+- path: index.html
+- path: python-webgpu-site
+- path: python-webgpu-run
+- path: LICENSE
+
+build:
+  number: 0
+  script: build.sh
+  # The .data file is addressed by byte offsets: rewriting the build prefix inside the
+  # packaged sysconfig files at install time would shift them.
+  prefix_detection:
+    ignore:
+    - bin/python-webgpu.*
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - python
+  host:
+  - python-dev
+  # builds before 9 call C functions through a JS trampoline, which breaks JSPI
+  - libpython-static[build_number=">=9"]
+  run:
+  - python
+
+tests:
+- package_contents:
+    files:
+    - bin/python-webgpu.js
+    - bin/python-webgpu.wasm
+    - bin/python-webgpu.data
+    - bin/python-webgpu-site
+    - bin/python-webgpu-run
+    - share/python-webgpu/index.html
+# Runs wgpu-py (and so cffi, a side module loaded at run time) in Chromium with software
+# WebGPU. Node has no WebGPU.
+- script:
+  - python-webgpu-site $PREFIX render.py site
+  - playwright install chromium
+  - python $PREFIX/bin/python-webgpu-run site
+  files:
+    recipe:
+    - render.py
+  requirements:
+    build:
+    - python
+    - playwright 1.62.*
+    - playwright-python 1.62.*
+    run:
+    - wgpu-py
+
+about:
+  homepage: https://github.com/emscripten-forge/recipes
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: CPython with WebGPU as a plain browser program, on the main thread
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

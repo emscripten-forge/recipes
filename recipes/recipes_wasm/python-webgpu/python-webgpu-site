@@ -1,0 +1,49 @@
+#!/usr/bin/env python
+"""Assemble a static web site that runs a Python script with python-webgpu.
+
+    python-webgpu-site ENV_PREFIX SCRIPT.py OUTPUT_DIR [--exclude NAME]...
+
+ENV_PREFIX is an emscripten environment holding python-webgpu and the script's packages.
+--exclude leaves out an entry of site-packages (a package the script does not import).
+Serve OUTPUT_DIR over http and open index.html.
+"""
+import argparse
+import shutil
+import zipfile
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+parser.add_argument("prefix", type=Path)
+parser.add_argument("script", type=Path)
+parser.add_argument("out", type=Path)
+parser.add_argument("--exclude", action="append", default=[], metavar="NAME")
+args = parser.parse_args()
+prefix, out = args.prefix, args.out
+
+out.mkdir(parents=True, exist_ok=True)
+for name in ("python-webgpu.js", "python-webgpu.wasm", "python-webgpu.data"):
+    shutil.copy(prefix / "bin" / name, out)
+shutil.copy(prefix / "share/python-webgpu/index.html", out)
+shutil.copy(args.script, out / "main.py")
+
+# Python packages, their shared libraries and data files: one download instead of thousands,
+# unpacked into / by python-webgpu.
+sources = [*prefix.glob("lib/python3.*/site-packages/**/*"), *prefix.glob("lib/*.so*"),
+           *prefix.glob("share/fonts/**/*"), *prefix.glob("fonts/**/*")]
+with zipfile.ZipFile(out / "site.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    for source in sources:
+        parts = source.relative_to(prefix).parts
+        # Leave out what a page never reads: caches, test suites, Cython sources and type stubs.
+        if (
+            not source.is_file()
+            or {"__pycache__", "tests"} & set(parts)
+            or source.suffix in {".pyc", ".pyi", ".pxd", ".pyx", ".a"}
+            or ("site-packages" in parts and parts[parts.index("site-packages") + 1] in args.exclude)
+        ):
+            continue
+        archive.write(source, "/".join(parts))
+    # fontconfig (Pango text) reads this file, see main.cpp. Fonts come from the environment.
+    archive.writestr(
+        "etc/fonts/fonts.conf",
+        "<fontconfig><dir>/fonts</dir><dir>/share/fonts</dir><cachedir>/tmp/fontconfig</cachedir></fontconfig>\n",
+    )

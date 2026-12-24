@@ -1,0 +1,48 @@
+#!/usr/bin/env python
+"""Run a python-webgpu-site directory in headless Chromium with software WebGPU.
+
+    python-webgpu-run SITE_DIR [SCREENSHOT.png]
+
+Needs playwright and its Chromium. Exits non-zero if the script failed.
+"""
+import functools
+import http.server
+import os
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+handler = functools.partial(Handler, directory=sys.argv[1])
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        channel="chromium",
+        # the build environment (conda activation) keeps Chromium from starting SwiftShader
+        env={"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin"},
+        args=["--use-webgpu-adapter=swiftshader", "--ignore-gpu-blocklist", "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader",
+              "--enable-features=Vulkan", "--use-vulkan=swiftshader"],
+    )
+    page = browser.new_page()
+    page.on("console", lambda message: print(message.text, flush=True))
+    page.on("pageerror", lambda error: (print(error.stack, flush=True), page.evaluate("document.body.dataset.status = 'error'")))
+    page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+    page.wait_for_function("document.body.dataset.status", timeout=300_000)
+    status = page.evaluate("document.body.dataset.status")
+    if status == "ok":  # the interpreter runs the script again
+        page.click("#run")
+        page.wait_for_function("document.body.dataset.status", timeout=300_000)
+        status = page.evaluate("document.body.dataset.status")
+    if len(sys.argv) > 2:
+        page.locator("#canvas").screenshot(path=sys.argv[2])
+    browser.close()
+print("status:", status)
+sys.exit(status != "ok")
