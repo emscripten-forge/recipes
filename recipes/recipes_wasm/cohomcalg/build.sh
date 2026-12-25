@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-make checkdirs
-
 emmake make -j8 \
     CC="${CC}" \
     CXX="${CXX}" \

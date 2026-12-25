@@ -1,6 +1,6 @@
 --- a/source/secondarycohom.cpp
 +++ b/source/secondarycohom.cpp
-@@ -359,9 +359,14 @@
+@@ -328,9 +328,14 @@
  
  
  	// Prepare and setup the worker threads
@@ -15,22 +15,23 @@
  
      // Compute the maximal SR bitmask value and the number of buffer runs
      size_t number_of_srgens = id.GetNumSRgens();
-@@ -412,6 +417,10 @@
+@@ -381,6 +386,11 @@
  	}
  	paddedSRvec.clear();
  
 +#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
-+	for (size_t k = 0; k<numWorkers; k++)
++	// no threads: run the single worker inline in the calling thread
++	for (size_t k = 0; k < numWorkers; ++k)
 +		TraverseWorkerFunction((void*) &workerdat[k]);
 +#else
- 	// Start the workers
- 	vector<thread *> worker_threads;
- 	for (size_t k = 0; k<numWorkers; k++)
-@@ -435,6 +444,7 @@
- 		delete worker_threads[k];
- 	}
- 	wstat->Run = false;
+     // Keep progress reporting within the lifetime of the worker data.
+     vector<thread> workers;
+     for (size_t k = 0; k < numWorkers; ++k)
+@@ -397,6 +407,7 @@
+     for (auto &worker : workers) worker.join();
+     progress.Run = false;
+     if (reporter.joinable()) reporter.join();
 +#endif
- 	
  
  	// Piece together the individually generated data
+ 	unique_monoms.clear();
