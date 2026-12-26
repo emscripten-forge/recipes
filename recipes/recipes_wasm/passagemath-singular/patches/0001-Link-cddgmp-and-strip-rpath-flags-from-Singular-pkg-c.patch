@@ -1,0 +1,61 @@
+--- a/setup.py
++++ b/setup.py
+@@ -21,18 +21,26 @@
+     """
+     from sage.env import cython_aliases
+ 
+-    aliases = cython_aliases(required_modules=('Singular',), optional_modules=())
++    aliases = cython_aliases(required_modules=('Singular', 'cddgmp'), optional_modules=())
++    # The static emscripten build links the GMP-rational cddlib, which
++    # libSingular (gfanlib) requires; the Singular pkg-config file does not
++    # declare it.
++    # Also drop rpath flags: they embed the build prefix in the wasm dylink
++    # section, where prefix relocation shortens the strings in place and
++    # corrupts the section.
++    extra_link_args = [arg for arg in aliases['SINGULAR_LIBEXTRA']
++                       if not arg.startswith('-Wl,-rpath')]
+     return [Extension("PySingular", ["PySingular.cpp"],
+                       extra_compile_args=aliases['SINGULAR_CFLAGS'],
+                       include_dirs=aliases['SINGULAR_INCDIR'],
+-                      libraries=aliases['SINGULAR_LIBRARIES'],
++                      libraries=aliases['SINGULAR_LIBRARIES'] + aliases['CDDGMP_LIBRARIES'],
+                       library_dirs=aliases['SINGULAR_LIBDIR'],
+-                      extra_link_args=aliases['SINGULAR_LIBEXTRA'])]
++                      extra_link_args=extra_link_args)]
+ 
+ 
+ sage_setup(['sagemath-singular'],
+            recurse_packages=('sage', 'passagemath_singular'),
+-           required_modules=('flint', 'Singular', 'factory', 'givaro', 'gsl'),
++           required_modules=('flint', 'Singular', 'factory', 'givaro', 'gsl', 'cddgmp'),
+            spkgs=['singular'],
+            package_data={"sage": [
+                "ext_data/singular/**",
+--- a/sage/libs/singular/decl.pxd
++++ b/sage/libs/singular/decl.pxd
+@@ -1,7 +1,7 @@
+ # sage_setup: distribution = sagemath-singular
+ # distutils: include_dirs = SINGULAR_INCDIR
+ # distutils: extra_compile_args = SINGULAR_CFLAGS
+-# distutils: libraries = SINGULAR_LIBRARIES
++# distutils: libraries = SINGULAR_LIBRARIES CDDGMP_LIBRARIES
+ # distutils: library_dirs = SINGULAR_LIBDIR
+ # distutils: language = c++
+ # distutils: extra_compile_args = -std=c++17
+--- a/sage/interfaces/singular.py
++++ b/sage/interfaces/singular.py
+@@ -2432,7 +2432,13 @@
+     return result
+ 
+ 
+-singular = Singular()
++try:
++    singular = Singular()
++except sage.features.FeatureNotPresentError:
++    # No Singular executable is available (for example in an emscripten
++    # build that provides only the libSingular extension).  Importing the
++    # library interface and the modules that import it must still work.
++    singular = None
+ 
+ 
+ def reduce_load_Singular():

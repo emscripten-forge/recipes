@@ -56,3 +56,6 @@ make install
 
 # Install .wasm files as well
 cp ./progs/*.wasm ${PREFIX}/bin
+
+# Remove symlink
+rm -f ${PREFIX}/lib/terminfo
