@@ -1,0 +1,64 @@
+context:
+  name: primecountpy
+  version: 0.2.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  sha256: 888706ab65cc089fb983de4639360dddc728baa4d9877a7ad8b116f645650b39
+  patches:
+  # fixed upstream after 0.2.1
+  - patches/0001-Fix-shift-overflow-in-prime_pi_128.patch
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - cross-python_${{ target_platform }}
+  - python
+  - pip
+  - cython
+  - meson-python
+  - pkg-config
+  - cysignals
+  host:
+  - python-dev
+  - cysignals
+  - primecount-static
+  run:
+  - python
+  - cysignals
+  run_constraints:
+  # fork that installs the same primecountpy module
+  - passagemath-primesieve-primecount <0.0.0a0
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_primecountpy.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/dimpase/primecountpy
+  license: GPL-2.0-or-later
+  license_file: LICENSE
+  summary: Cython interface to the C++ library primecount
+  documentation: https://primecountpy.readthedocs.io
+
+extra:
+  recipe-maintainers:
+  - tobiasdiez
