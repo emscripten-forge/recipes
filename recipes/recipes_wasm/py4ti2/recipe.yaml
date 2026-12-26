@@ -1,0 +1,76 @@
+context:
+  name: py4ti2
+  version: 0.5.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/p/py4ti2/py4ti2-${{ version }}.tar.gz
+  sha256: 37cfc3b495ac4e2cca0d1925062b774ff0f32ed131e1380b9d332e919f710f64
+  patches:
+  - patches/0001-Fix-linking-of-the-int32-int64-and-gmp-modules.patch
+  - patches/0002-Fix-dangling-string-pointer-in-PyLongToIntegerType.patch
+
+build:
+  number: 0
+  script:
+    - export FTI2_DIR="$PREFIX"
+    - ${PYTHON} -m pip install . ${PIP_ARGS}
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cross-python_${{ target_platform }}
+  - python
+  - pip
+  - setuptools
+  host:
+  - python-dev
+  - python
+  # Pinned here rather than in variant.yaml: a variant key beginning with
+  # a digit is written as an invalid shell variable into build_env.sh.
+  - 4ti2-static >=1.6,<1.7
+  - glpk-static
+  - gmp-static
+  run:
+  - python
+  - 4ti2-static >=1.6,<1.7
+  - ${{ pin_compatible('glpk-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+
+tests:
+- package_contents:
+    files:
+    - lib/python*/site-packages/Py4ti2int32.py
+    - lib/python*/site-packages/Py4ti2int64.py
+    - lib/python*/site-packages/Py4ti2gmp.py
+    - lib/python*/site-packages/Py4ti2int32_cc.cpython-*-emscripten.so
+    - lib/python*/site-packages/Py4ti2int64_cc.cpython-*-emscripten.so
+    - lib/python*/site-packages/Py4ti2gmp_cc.cpython-*-emscripten.so
+
+- script: pytester
+  files:
+    recipe:
+    - test_py4ti2.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/alfsan/Py4ti2
+  license: GPL-2.0-only
+  license_file: LICENSE
+  summary: Python interface to some 4ti2 functions
+
+extra:
+  recipe-maintainers:
+  - mkoeppe
