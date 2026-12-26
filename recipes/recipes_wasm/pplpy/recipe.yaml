@@ -1,0 +1,82 @@
+context:
+  name: pplpy
+  version: 0.10.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  sha256: edc53c9bc59a5de51eff05ea752d08d5152b50700576eb1f59ce1e2d7d35917e
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cross-python_${{ target_platform }}
+  - python
+  - pip
+  - meson-python
+  - pkg-config
+  - cython
+  - cysignals
+  - gmpy2
+  host:
+  - python-dev
+  - cysignals
+  - gmpy2
+  - gmp-static
+  - ppl-static
+  run:
+  - python
+  - cysignals
+  - gmpy2
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('ppl-static', lower_bound='x.x', upper_bound='x.x') }}
+  run_constraints:
+  # passagemath-ppl is a fork that installs the same module `ppl`
+  - passagemath-ppl <0.0.0a0
+
+tests:
+- package_contents:
+    site_packages:
+    - ppl/__init__.py
+    - ppl/bit_arrays.pxd
+    - ppl/congruence.pxd
+    - ppl/constraint.pxd
+    - ppl/generator.pxd
+    - ppl/linear_algebra.pxd
+    - ppl/mip_problem.pxd
+    - ppl/polyhedron.pxd
+    - ppl/ppl_decl.pxd
+    - ppl/ppl_shim.hh
+
+- script: pytester
+  files:
+    recipe:
+    - test_pplpy.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://www.sagemath.org/pplpy/
+  repository: https://github.com/sagemath/pplpy
+  license: GPL-3.0-or-later
+  license_file: LICENSE.txt
+  summary: Python wrapper for the Parma Polyhedra Library (PPL)
+
+extra:
+  recipe-maintainers:
+  - tobiasdiez
