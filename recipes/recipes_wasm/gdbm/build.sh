@@ -8,11 +8,20 @@ export LDFLAGS="${LDFLAGS:-} -L${PREFIX}/lib"
 export CXXFLAGS="${CXXFLAGS:-} -std=c++11"
 export CFLAGS="${CFLAGS:-} -Wno-implicit-function-declaration"
 
+if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
+    host="wasm64-unknown-emscripten"
+elif [[ "${target_platform}" == "emscripten-wasm32" ]]; then
+    host="wasm32-unknown-emscripten"
+else
+    echo "Unsupported target_platform: ${target_platform}" >&2
+    exit 1
+fi
+
 emconfigure ./configure \
     ${CONFIGURE_ARGS:-} \
     --prefix="${PREFIX}" \
     --build=$(./build-aux/config.guess) \
-    --host=wasm32-unknown-emscripten \
+    --host="${host}" \
     --disable-shared \
     --enable-static \
     --enable-libgdbm-compat \
