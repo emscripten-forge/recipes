@@ -1,6 +1,8 @@
 #!/bin/bash
-# Get an updated config.sub and config.guess
-cp $BUILD_PREFIX/share/libtool/build-aux/config.* ./conftools
+
+# Regenerate configure with the emscripten shared-library support from the
+# patched libtool.m4 installed by the libtool recipe.
+autoreconf -fi
 
 if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
   host="wasm64-unknown-emscripten"
