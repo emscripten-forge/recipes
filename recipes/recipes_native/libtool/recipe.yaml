@@ -1,0 +1,143 @@
+context:
+  name: libtool
+  version: 2.5.4
+  # WHEN UPDATING LIBTOOL, UPDATE libltdl_version (see libltdl/configure)
+  libltdl_version: 2.4.3a
+
+source:
+  url: https://ftp.gnu.org/gnu/libtool/libtool-${{ version }}.tar.gz
+  sha256: da8ebb2ce4dcf46b90098daf962cffa68f4b4f62ea60f798d0ef12929ede6adf
+  patches:
+    # From: https://bugs.debian.org/cgi-bin/bugreport.cgi?att=1;bug=557388;filename=link-as-needed.patch;msg=5
+    # See: https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=347650
+    # and: https://sigquit.wordpress.com/2011/02/16/why-asneeded-doesnt-work-as-expected-for-your-libraries-on-your-autotools-project/
+    - patches/0001-link-as-needed.patch
+    # The conda-forge feedstock's 0002-apple-silicon.patch is already part of
+    # libtool 2.5.4 (build-aux/config.sub maps arm64-* to aarch64).
+    #
+    # Generate the emscripten 6x shared-library configure code instead of the
+    # libtool 2.5.4 side-module (-sSIDE_MODULE=2) default.  This matches
+    # recipes/recipes_wasm/expat/patches/0001-Enable-shared-libs.patch.
+    - patches/0002-emscripten-configure.patch
+
+build:
+  number: 0
+
+outputs:
+  - package:
+      name: libtool
+      version: ${{ version }}
+
+    build:
+      script: build_libtool.sh
+
+    requirements:
+      build:
+        - ${{ compiler("c") }}
+        - ${{ compiler("cxx") }}
+        - m4
+        - help2man
+        - autoconf
+        - automake
+        - make
+        - texinfo
+        - patch
+      host:
+        - ${{ pin_subpackage('libltdl', exact=True) }}
+      run:
+        - ${{ pin_subpackage('libltdl', exact=True) }}
+      ignore_run_exports:
+        from_package:
+          - ${{ compiler("cxx") }}
+
+    tests:
+      - package_contents:
+          files:
+            - bin/libtool
+            - bin/libtoolize
+            - share/aclocal/libtool.m4
+            - share/aclocal/ltdl.m4
+            - share/libtool/build-aux/ltmain.sh
+            - share/libtool/build-aux/config.sub
+            - share/man/man1/libtool.1
+            - share/man/man1/libtoolize.1
+      - script: bash ./run_test_libtool.sh
+        files:
+          recipe:
+            - run_test_libtool.sh
+        requirements:
+          build:
+            - ${{ compiler("c") }}
+            - ${{ compiler("cxx") }}
+            - m4
+
+    about:
+      license: GPL-2.0-or-later
+      license_family: GPL
+      license_file: COPYING
+
+  - package:
+      name: libltdl
+      version: ${{ libltdl_version }}
+
+    build:
+      script: build_libltdl.sh
+
+    requirements:
+      build:
+        - ${{ compiler("c") }}
+        - ${{ compiler("cxx") }}
+        - m4
+        - help2man
+        - autoconf
+        - automake
+        - make
+        - texinfo
+        - patch
+      run_exports:
+        - ${{ pin_subpackage('libltdl', upper_bound='x.x') }}
+      ignore_run_exports:
+        from_package:
+          - ${{ compiler("cxx") }}
+
+    tests:
+      - package_contents:
+          files:
+            - include/ltdl.h
+            - include/libltdl/lt_error.h
+            - include/libltdl/lt_system.h
+      - script:
+          - |
+            set -eux
+            ls "${PREFIX}"/lib/libltdl.*
+            printf '#include <ltdl.h>\nint main(void) { return lt_dlinit(); }\n' > test.c
+            "${CC}" test.c -I"${PREFIX}/include" -L"${PREFIX}/lib" -lltdl \
+              -Wl,-rpath,"${PREFIX}/lib" -o test
+            ./test
+        requirements:
+          build:
+            - ${{ compiler("c") }}
+
+    about:
+      license: LGPL-2.0-or-later
+      license_family: LGPL
+      license_file: libltdl/COPYING.LIB
+
+about:
+  homepage: http://www.gnu.org/software/libtool/
+  license: GPL-2.0-or-later
+  license_family: GPL
+  license_file: COPYING
+  summary: The GNU Portable Library Tool
+  description: |
+    GNU libtool is a generic library support script. Libtool hides the
+    complexity of using shared libraries behind a consistent, portable
+    interface.
+  documentation: http://www.gnu.org/software/libtool/manual/
+  repository: https://git.savannah.gnu.org/cgit/libtool.git
+
+extra:
+  # libltdl_version and the source patches must be updated together with libtool.
+  skip-auto-updates: true
+  recipe-maintainers:
+    - mkoeppe
