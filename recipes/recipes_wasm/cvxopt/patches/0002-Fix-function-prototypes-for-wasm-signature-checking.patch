@@ -1,0 +1,223 @@
+diff --git a/src/C/cholmod.c b/src/C/cholmod.c
+index 4a7f8a7..65056a1 100644
+--- a/src/C/cholmod.c
++++ b/src/C/cholmod.c
+@@ -1079,7 +1079,7 @@ static PyObject* getfactor(PyObject *self, PyObject *args)
+ static PyMethodDef cholmod_functions[] = {
+   {"symbolic", (PyCFunction) symbolic, METH_VARARGS|METH_KEYWORDS,
+    doc_symbolic},
+-  {"numeric", (PyCFunction) numeric, METH_VARARGS|METH_KEYWORDS,
++  {"numeric", (PyCFunction) numeric, METH_VARARGS,
+    doc_numeric},
+   {"solve", (PyCFunction) solve, METH_VARARGS|METH_KEYWORDS,
+    doc_solve},
+@@ -1089,8 +1089,8 @@ static PyMethodDef cholmod_functions[] = {
+    doc_linsolve},
+   {"splinsolve", (PyCFunction) splinsolve, METH_VARARGS|METH_KEYWORDS,
+    doc_splinsolve},
+-  {"diag", (PyCFunction) diag, METH_VARARGS|METH_KEYWORDS, doc_diag},
+-  {"getfactor", (PyCFunction) getfactor, METH_VARARGS|METH_KEYWORDS,
++  {"diag", (PyCFunction) diag, METH_VARARGS, doc_diag},
++  {"getfactor", (PyCFunction) getfactor, METH_VARARGS,
+    ""},
+   {NULL}  /* Sentinel */
+ };
+diff --git a/src/C/cvxopt.h b/src/C/cvxopt.h
+index afb1669..487cadb 100644
+--- a/src/C/cvxopt.h
++++ b/src/C/cvxopt.h
+@@ -80,7 +80,7 @@ static void **cvxopt_API;
+ #define Matrix_New (*(matrix * (*)(int, int, int)) cvxopt_API[0])
+ #define Matrix_NewFromMatrix (*(matrix * (*)(matrix *, int)) cvxopt_API[1])
+ #define Matrix_NewFromList (*(matrix * (*)(PyObject *, int)) cvxopt_API[2])
+-#define Matrix_Check (*(int * (*)(void *)) cvxopt_API[3])
++#define Matrix_Check (*(int (*)(void *)) cvxopt_API[3])
+ 
+ #define SpMatrix_New (*(spmatrix * (*)(int_t, int_t, int_t, int)) cvxopt_API[4])
+ #define SpMatrix_NewFromSpMatrix \
+@@ -88,7 +88,7 @@ static void **cvxopt_API;
+ #define SpMatrix_NewFromIJV \
+   (*(spmatrix * (*)(matrix *, matrix *, matrix *, int_t, int_t, int)) \
+       cvxopt_API[6])
+-#define SpMatrix_Check (*(int * (*)(void *)) cvxopt_API[7])
++#define SpMatrix_Check (*(int (*)(void *)) cvxopt_API[7])
+ 
+ /* Return -1 and set exception on error, 0 on success. */
+ static int
+diff --git a/src/C/dense.c b/src/C/dense.c
+index 2890055..0bdd371 100644
+--- a/src/C/dense.c
++++ b/src/C/dense.c
+@@ -712,7 +712,7 @@ matrix * create_indexlist(int_t dim, PyObject *A)
+   else PY_ERR(PyExc_TypeError, "invalid index argument");
+ }
+ 
+-static int
++static Py_ssize_t
+ matrix_length(matrix *self)
+ {
+   return MAT_LGT(self);
+@@ -1036,7 +1036,7 @@ static PyMappingMethods matrix_as_mapping = {
+     (objobjargproc)matrix_ass_subscr
+ };
+ 
+-static PyObject * matrix_transpose(matrix *self) {
++static PyObject * matrix_transpose(matrix *self, PyObject *args) {
+ 
+   matrix *ret = Matrix_New(self->ncols, self->nrows, self->id);
+   if (!ret) return NULL;
+@@ -1049,9 +1049,9 @@ static PyObject * matrix_transpose(matrix *self) {
+   return (PyObject *)ret;
+ }
+ 
+-static PyObject * matrix_ctranspose(matrix *self) {
++static PyObject * matrix_ctranspose(matrix *self, PyObject *args) {
+ 
+-  if (self->id != COMPLEX) return matrix_transpose(self);
++  if (self->id != COMPLEX) return matrix_transpose(self, NULL);
+ 
+   matrix *ret = Matrix_New(self->ncols, self->nrows, self->id);
+   if (!ret) return NULL;
+@@ -1064,7 +1064,7 @@ static PyObject * matrix_ctranspose(matrix *self) {
+   return (PyObject *)ret;
+ }
+ 
+-static PyObject * matrix_real(matrix *self) {
++static PyObject * matrix_real(matrix *self, PyObject *args) {
+ 
+   if (self->id != COMPLEX)
+     return (PyObject *)Matrix_NewFromMatrix(self,self->id);
+@@ -1079,7 +1079,7 @@ static PyObject * matrix_real(matrix *self) {
+   return (PyObject *)ret;
+ }
+ 
+-static PyObject * matrix_imag(matrix *self) {
++static PyObject * matrix_imag(matrix *self, PyObject *args) {
+ 
+   matrix *ret;
+   if (self->id != COMPLEX) {
+@@ -1259,7 +1259,7 @@ matrix_getstate(matrix *self)
+ }
+ 
+ static PyObject *
+-matrix_reduce(matrix* self)
++matrix_reduce(matrix* self, PyObject *args)
+ {
+ #if PY_MAJOR_VERSION >= 3
+   return Py_BuildValue("ON", Py_TYPE(self), matrix_getstate(self));
+@@ -1403,12 +1403,12 @@ static PyBufferProcs matrix_as_buffer = {
+ 
+ static PyObject * matrix_get_T(matrix *self, void *closure)
+ {
+-  return matrix_transpose(self);
++  return matrix_transpose(self, NULL);
+ }
+ 
+ static PyObject * matrix_get_H(matrix *self, void *closure)
+ {
+-  return matrix_ctranspose(self);
++  return matrix_ctranspose(self, NULL);
+ }
+ 
+ static PyGetSetDef matrix_getsets[] = {
+@@ -2016,7 +2016,7 @@ static PyObject * matrix_abs(matrix *self)
+   return (PyObject *)ret;
+ }
+ 
+-static PyObject * matrix_pow(PyObject *self, PyObject *other)
++static PyObject * matrix_pow(PyObject *self, PyObject *other, PyObject *modulo)
+ {
+   if (!PY_NUMBER(other)) PY_ERR_TYPE("exponent must be a number");
+ 
+diff --git a/src/C/gsl.c b/src/C/gsl.c
+index a88b5b2..772dda4 100644
+--- a/src/C/gsl.c
++++ b/src/C/gsl.c
+@@ -40,7 +40,7 @@ static char doc_getseed[] =
+   "Returns the seed value for the random number generator.\n\n"
+   "getseed()";
+ 
+-static PyObject * getseed(PyObject *self)
++static PyObject * getseed(PyObject *self, PyObject *args)
+ {
+   return Py_BuildValue("l",seed);
+ }
+@@ -52,12 +52,13 @@ static char doc_setseed[] =
+   "value     integer seed. If the value is 0, then the system clock\n"
+   "          measured in seconds is used instead";
+ 
+-static PyObject * setseed(PyObject *self, PyObject *args)
++static PyObject * setseed(PyObject *self, PyObject *args, PyObject *kwrds)
+ {
+   unsigned long seed_ = 0;
+   time_t seconds;
++  char *kwlist[] = {"value", NULL};
+ 
+-  if (!PyArg_ParseTuple(args, "|l", &seed_))
++  if (!PyArg_ParseTupleAndKeywords(args, kwrds, "|l", kwlist, &seed_))
+     return NULL;
+ 
+   if (!seed_) {
+@@ -165,7 +166,7 @@ uniform(PyObject *self, PyObject *args, PyObject *kwrds)
+ }
+ 
+ static PyMethodDef gsl_functions[] = {
+-{"getseed", (PyCFunction)getseed, METH_VARARGS|METH_KEYWORDS, doc_getseed},
++{"getseed", (PyCFunction)getseed, METH_NOARGS, doc_getseed},
+ {"setseed", (PyCFunction)setseed, METH_VARARGS|METH_KEYWORDS, doc_setseed},
+ {"normal", (PyCFunction)normal, METH_VARARGS|METH_KEYWORDS, doc_normal},
+ {"uniform", (PyCFunction)uniform, METH_VARARGS|METH_KEYWORDS, doc_uniform},
+diff --git a/src/C/sparse.c b/src/C/sparse.c
+index bc6ecb7..39947b0 100644
+--- a/src/C/sparse.c
++++ b/src/C/sparse.c
+@@ -3014,19 +3014,19 @@ spmatrix_getstate(spmatrix *self)
+   return NULL;
+ }
+ 
+-static PyObject * spmatrix_trans(spmatrix *self) {
++static PyObject * spmatrix_trans(spmatrix *self, PyObject *args) {
+ 
+   return (PyObject *)SpMatrix_NewFromCCS(transpose(((spmatrix *)self)->obj,0));
+ 
+ }
+ 
+-static PyObject * spmatrix_ctrans(spmatrix *self) {
++static PyObject * spmatrix_ctrans(spmatrix *self, PyObject *args) {
+ 
+   return (PyObject *)SpMatrix_NewFromCCS(transpose(((spmatrix *)self)->obj,1));
+ 
+ }
+ 
+-static PyObject * spmatrix_real(spmatrix *self) {
++static PyObject * spmatrix_real(spmatrix *self, PyObject *args) {
+ 
+   if (SP_ID(self) != COMPLEX)
+     return (PyObject *)SpMatrix_NewFromSpMatrix(self, SP_ID(self));
+@@ -3044,7 +3044,7 @@ static PyObject * spmatrix_real(spmatrix *self) {
+   return (PyObject *)ret;
+ }
+ 
+-static PyObject * spmatrix_imag(spmatrix *self) {
++static PyObject * spmatrix_imag(spmatrix *self, PyObject *args) {
+ 
+   if (SP_ID(self) != COMPLEX) {
+     spmatrix *ret = SpMatrix_New(SP_NROWS(self), SP_NCOLS(self), 0, SP_ID(self));
+@@ -3066,7 +3066,7 @@ static PyObject * spmatrix_imag(spmatrix *self) {
+ }
+ 
+ static PyObject *
+-spmatrix_reduce(spmatrix* self)
++spmatrix_reduce(spmatrix* self, PyObject *args)
+ {
+ #if PY_MAJOR_VERSION >= 3
+   return Py_BuildValue("ON", Py_TYPE(self), spmatrix_getstate(self));
+@@ -3168,7 +3168,7 @@ spmatrix_setitem_ij(spmatrix *A, int_t i, int_t j, number *value) {
+   write_num[SP_ID(A)](SP_VAL(A), k, value, 0);
+ }
+ 
+-static int
++static Py_ssize_t
+ spmatrix_length(spmatrix *self)
+ {
+   return SP_NNZ(self);
