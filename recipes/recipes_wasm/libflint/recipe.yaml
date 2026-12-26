@@ -2,39 +2,92 @@ context:
   name: libflint
   version: 3.6.0
 
-package:
-  name: ${{ name }}-static
-  version: ${{ version }}
-
 source:
   url: https://github.com/flintlib/flint/releases/download/v${{ version }}/flint-${{ version }}.tar.gz
   sha256: b95e2c7792f5eea4a1c8d2d42c4098434756832e57a094b295eb5dfdc9b4c36b
   patches:
   - patches/0001-src-generic_files-profiler.c-__EMSCRIPTEN__-Do-not-u.patch
+  - patches/0001-Makefile.in-configure.ac-Do-not-version-shlib.patch
 
 build:
-  number: 0
+  number: 1
 
-requirements:
-  build:
-  - ${{ compiler('c') }}
-  - libtool
-  - m4
-  - make
-  - gnuconfig
-  host:
-  - gmp-static
-  - mpfr-static
-tests:
-- package_contents:
-    files:
-    - include/flint/flint.h
-    - lib/libflint.a
-
-- script: generic-testing
+outputs:
+- staging:
+    name: libflint-build
   requirements:
     build:
-    - generic-testing
+    - ${{ compiler('c') }}
+    - autoconf
+    - automake
+    - libtool
+    - m4
+    - make
+    host:
+    - gmp-static
+    - mpfr-static
+
+- package:
+    name: libflint-dev
+    version: ${{ version }}
+  inherit: libflint-build
+  build:
+    files:
+      include:
+      - include/
+      - lib/pkgconfig/
+  tests:
+  - package_contents:
+      files:
+      - include/flint/flint.h
+      - lib/pkgconfig/flint.pc
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+- package:
+    name: libflint-static
+    version: ${{ version }}
+  inherit: libflint-build
+  build:
+    files:
+      include:
+      - lib/*.a
+  requirements:
+    run:
+    - ${{ pin_subpackage('libflint-dev', exact=True) }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libflint.a
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+- package:
+    name: libflint
+    version: ${{ version }}
+  inherit: libflint-build
+  build:
+    files:
+      include:
+      - lib/*.so
+  requirements:
+    run_constraints:
+    - ${{ pin_subpackage('libflint-dev', exact=True) }}
+    run_exports:
+    - ${{ pin_subpackage('libflint', upper_bound='x.x') }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libflint.so
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
 about:
   license: GPL-3.0-or-later OR LGPL-3.0-or-later
   license_file: COPYING
