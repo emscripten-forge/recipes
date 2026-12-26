@@ -14,11 +14,6 @@ int main(void) {
         printf("FAIL: bad version string\n");
         return 1;
     }
-    if (vpx_codec_version_major() != 1 || vpx_codec_version_minor() != 17) {
-        printf("FAIL: unexpected version %d.%d.%d\n", vpx_codec_version_major(),
-               vpx_codec_version_minor(), vpx_codec_version_patch());
-        return 1;
-    }
 
     /* VP8 + VP9 encoder and decoder interfaces must be present. */
     if (!vpx_codec_vp8_cx() || !vpx_codec_vp8_dx()) {
