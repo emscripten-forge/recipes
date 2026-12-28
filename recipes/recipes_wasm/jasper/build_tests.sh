@@ -5,7 +5,10 @@ set -e
 export CFLAGS="$CFLAGS $EM_FORGE_CFLAGS_BASE -I${PREFIX}/include"
 export LDFLAGS="$LDFLAGS $EM_FORGE_LDFLAGS_BASE"
 
+# The CMake toolchain needs -m64 (in CFLAGS on wasm64) in CMAKE_C_FLAGS to detect a 64-bit
+# target, otherwise JasPerConfigVersion.cmake rejects the package.
 emcmake cmake -S tests -B build_tests \
+    -DCMAKE_C_FLAGS="${CFLAGS}" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="${PREFIX}" \
     -DCMAKE_FIND_ROOT_PATH="${PREFIX}"
