@@ -35,9 +35,23 @@ while IFS= read -r a; do
     PERL_EXT_ARCHIVES+=("$a")
 done < <(find "${TARGET_PERL_ARCHLIB}/auto" -name '*.a' | sort)
 
-EM_ARCH_FLAGS="-fwasm-exceptions -sSUPPORT_LONGJMP=wasm"
+if [[ "${target_platform}" == "emscripten-wasm32" ]]; then
+    target_arch=wasm32
+    EM_TARGET_FLAGS=""
+elif [[ "${target_platform}" == "emscripten-wasm64" ]]; then
+    target_arch=wasm64
+    EM_TARGET_FLAGS="-m64"
+else
+    echo "Unsupported target_platform: ${target_platform}" >&2
+    exit 1
+fi
 
-POLYMAKE_CXXFLAGS="$(strip_arch "${CXXFLAGS:-}") ${EM_ARCH_FLAGS} -I${PREFIX}/include -I${PREFIX}/include/flint -I${PREFIX}/include/cddlib -I${PREFIX}/include/singular"
+EM_ARCH_FLAGS="${EM_TARGET_FLAGS} -fwasm-exceptions -sSUPPORT_LONGJMP=wasm"
+
+# polymake 4.15 specializes std::is_default_constructible, which libc++ 22 in
+# Emscripten 6 rejects with an error by default (as clang 21 does; passagemath
+# issue #2337); keep it a warning.
+POLYMAKE_CXXFLAGS="$(strip_arch "${CXXFLAGS:-}") ${EM_ARCH_FLAGS} -Wno-error=invalid-specialization -I${PREFIX}/include -I${PREFIX}/include/flint -I${PREFIX}/include/cddlib -I${PREFIX}/include/singular"
 POLYMAKE_CFLAGS="$(strip_arch "${CFLAGS:-}") ${EM_ARCH_FLAGS} -I${PREFIX}/include"
 POLYMAKE_LDFLAGS="-L${PREFIX}/lib ${EM_ARCH_FLAGS}"
 
@@ -55,19 +69,18 @@ EM_LINK_FLAGS=(
   -sSTACK_SIZE=32MB
   -sFORCE_FILESYSTEM=1
   -sEXIT_RUNTIME=0
-  -sWASM_BIGINT
   -sEXPORTED_RUNTIME_METHODS=callMain,ccall,cwrap,FS,ENV
   -Wl,--allow-multiple-definition
 )
 
 emcc -c "${RECIPE_DIR}/polymake_wasm_stubs.c" -o "${SRC_DIR}/polymake_wasm_stubs.o" \
-    -DPOLYMAKE_WASM_SINGULAR_DIR='"/polymake/singular"'
+    ${EM_TARGET_FLAGS} -DPOLYMAKE_WASM_SINGULAR_DIR='"/polymake/singular"'
 
 ./configure \
     PERL="${BUILD_PERL}" \
     CC="emcc" \
     CXX="em++" \
-    Arch="wasm32" \
+    Arch="${target_arch}" \
     CFLAGS="${POLYMAKE_CFLAGS}" \
     CXXFLAGS="${POLYMAKE_CXXFLAGS}" \
     LDFLAGS="${POLYMAKE_LDFLAGS}" \
@@ -180,6 +193,64 @@ rm -rf "${INSTALL_ARCH}/perlx"
 
 mkdir -p "${PREFIX}/bin/polymake-wasm"
 
+# Rebase paths in packed text files from the build prefix to the mount points
+# of the WASM filesystem image.  This keeps the build prefix out of
+# polymake.data: rattler-build classifies that archive as a text file and would
+# otherwise rewrite those paths to the final install prefix, shrinking the
+# archive while the file offsets in polymake.data.js stay unchanged, which
+# corrupts every packed file after the first replaced path.  The modified files
+# are backed up and restored after packing so the installed package keeps its
+# normal relocatable prefix paths.
+PACK_RESTORE_DIR="${SRC_DIR}/pack-restore"
+rm -rf "${PACK_RESTORE_DIR}"
+mkdir -p "${PACK_RESTORE_DIR}"
+python3 - "${PREFIX}" "${PACK_RESTORE_DIR}" "${INSTALL_TOP}" "${INSTALL_ARCH}" <<'PY'
+import os
+import shutil
+import stat
+import sys
+
+prefix, restore, install_top, install_arch = sys.argv[1:5]
+prefix_bytes = prefix.encode()
+replacements = [
+    (install_top.encode(), b"/polymake/share"),
+    (install_arch.encode(), b"/polymake/lib"),
+    (os.path.join(prefix, "lib/perl5").encode(), b"/polymake/perl5"),
+    (os.path.join(prefix, "share/singular").encode(), b"/polymake/singular"),
+    (prefix_bytes, b"/polymake"),
+]
+for root in (install_top, install_arch,
+             os.path.join(prefix, "lib/perl5"),
+             os.path.join(prefix, "share/singular")):
+    for dirpath, _dirnames, filenames in os.walk(root):
+        for name in filenames:
+            path = os.path.join(dirpath, name)
+            if os.path.islink(path):
+                continue
+            try:
+                with open(path, "rb") as f:
+                    data = f.read()
+            except OSError:
+                continue
+            if prefix_bytes not in data or b"\0" in data:
+                continue
+            new = data
+            for old, repl in replacements:
+                new = new.replace(old, repl)
+            if new == data:
+                continue
+            backup = os.path.join(restore, os.path.relpath(path, prefix))
+            os.makedirs(os.path.dirname(backup), exist_ok=True)
+            with open(backup, "wb") as f:
+                f.write(data)
+            shutil.copystat(path, backup)
+            mode = os.stat(path).st_mode
+            os.chmod(path, mode | stat.S_IWUSR)
+            with open(path, "wb") as f:
+                f.write(new)
+            os.chmod(path, mode)
+PY
+
 # Pack polymake rules, Perl libraries, and Singular resources into the WASM filesystem image.
 python3 "${EMSCRIPTEN_DIR}/tools/file_packager.py" \
     "${PREFIX}/bin/polymake-wasm/polymake.data" \
@@ -189,6 +260,24 @@ python3 "${EMSCRIPTEN_DIR}/tools/file_packager.py" \
     --preload "${PREFIX}/share/singular@/polymake/singular" \
     --exclude '*/pod/*' '*.pod' '*/demo/*' '*.a' \
     --js-output="${PREFIX}/bin/polymake-wasm/polymake.data.js"
+
+python3 - "${PREFIX}" "${PACK_RESTORE_DIR}" <<'PY'
+import os
+import shutil
+import stat
+import sys
+
+prefix, restore = sys.argv[1:3]
+for dirpath, _dirnames, filenames in os.walk(restore):
+    for name in filenames:
+        backup = os.path.join(dirpath, name)
+        target = os.path.join(prefix, os.path.relpath(backup, restore))
+        if os.path.exists(target):
+            os.chmod(target, os.stat(target).st_mode | stat.S_IWUSR)
+        shutil.copyfile(backup, target)
+        shutil.copystat(backup, target)
+PY
+rm -rf "${PACK_RESTORE_DIR}"
 
 # Recreate the target Perl search path inside the mounted WASM filesystem.
 WASM_PERL5LIB=""
