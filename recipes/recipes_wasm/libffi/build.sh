@@ -43,7 +43,8 @@ make install
 cp fficonfig.h build/include/
 cp include/ffi_common.h build/include/
 
-cp -r build/* $PREFIX/
-
-# delete broken pkg-config files
-rm -rf $PREFIX/lib/pkgconfig
+# libffi links through toolexeclibdir, which can retain the staging path.
+sed -i -e 's|^prefix=.*|prefix=${pcfiledir}/../..|' \
+       -e 's|^toolexeclibdir=.*|toolexeclibdir=${libdir}|' \
+       "$TARGET/lib/pkgconfig/libffi.pc"
+cp -r build/* "$PREFIX/"

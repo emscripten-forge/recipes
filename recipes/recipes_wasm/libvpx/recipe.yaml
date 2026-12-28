@@ -1,0 +1,64 @@
+context:
+  name: libvpx
+  version: 1.17.0
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/webmproject/libvpx/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - make
+  - perl
+
+tests:
+- package_contents:
+    files:
+    - include/vpx/vp8.h
+    - include/vpx/vp8cx.h
+    - include/vpx/vp8dx.h
+    - include/vpx/vpx_codec.h
+    - include/vpx/vpx_decoder.h
+    - include/vpx/vpx_encoder.h
+    - include/vpx/vpx_image.h
+    - lib/libvpx.a
+    - lib/pkgconfig/vpx.pc
+- script:
+  - build_tests.sh
+  requirements:
+    build:
+    - ${{ compiler('c') }}
+    - nodejs
+  files:
+    recipe:
+    - build_tests.sh
+    - test_vpx.c
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/webmproject/libvpx
+  repository: https://github.com/webmproject/libvpx
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: WebM VP8 and VP9 codec SDK
+  description: |
+    libvpx is the reference implementation of the VP8 and VP9 video codecs
+    from the WebM project. This package provides the static library
+    (VP8 and VP9 encoders/decoders, including VP9 high bit depth) and headers.
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

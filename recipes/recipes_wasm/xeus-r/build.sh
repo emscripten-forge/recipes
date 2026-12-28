@@ -6,9 +6,6 @@ export CFLAGS="-fPIC"
 export CXXFLAGS="-fPIC"
 export LDFLAGS="-L$PREFIX/lib"
 
-# Install r-hera
-$R CMD INSTALL $R_ARGS hera
-
 # Create build directory
 mkdir -p build
 cd build
@@ -53,6 +50,7 @@ fi
 # Configure step with Emscripten's emcmake
 emcmake cmake ${CMAKE_ARGS} -S .. -B .                     \
     -DCMAKE_BUILD_TYPE=Release                             \
+    -DBUILD_TESTING=OFF                                    \
     -DCMAKE_PREFIX_PATH=$PREFIX                            \
     -DCMAKE_INSTALL_PREFIX=$PREFIX                         \
     -DXEUS_R_EMSCRIPTEN_WASM_BUILD=ON                      \
