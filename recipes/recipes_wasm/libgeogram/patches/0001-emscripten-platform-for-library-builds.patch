@@ -1,0 +1,100 @@
+diff --git a/cmake/platforms/Emscripten-clang.cmake b/cmake/platforms/Emscripten-clang.cmake
+index 1103a14..b571b3d 100644
+--- a/cmake/platforms/Emscripten-clang.cmake
++++ b/cmake/platforms/Emscripten-clang.cmake
+@@ -5,27 +5,10 @@
+ # Shell script extension
+ set(SHELL_SUFFIX "sh")
+ 
+-find_path(EMSCRIPTEN_DIR
+-      emcc.py
+-      HINTS
+-        ENV EMSCRIPTEN
+-      PATHS
+-        "C:/Program Files/emscripten"
+-         /usr/lib/emscripten
+-	 /usr/share/emscripten
+-)
+-
+-message(STATUS "Emscripten dir=${EMSCRIPTEN_DIR}")
+-
+-set(CMAKE_C_COMPILER "emcc")
+-set(CMAKE_CXX_COMPILER "em++")
+-set(CMAKE_AR "emar")
+-set(CMAKE_RANLIB "emranlib")
+-set(CMAKE_LINKER "emld")
++# emscripten-forge: the compilers and the Emscripten platform module
++# come from the emcmake toolchain file.
+ set(CMAKE_SKIP_RPATH TRUE)
+ 
+-include(${EMSCRIPTEN_DIR}/cmake/Modules/Platform/Emscripten.cmake)
+-
+ set(GEOGRAM_WITH_EMSCRIPTEN TRUE)
+ 
+ # Warning flags
+@@ -84,34 +67,18 @@ add_definitions(-D_LIBCPP_REMOVE_TRANSITIVE_INCLUDES)
+ add_flags(CMAKE_CXX_FLAGS -ffp-contract=off)
+ add_flags(CMAKE_C_FLAGS -ffp-contract=off)
+ 
+-# Compile with full warnings by default
+-add_definitions(${FULL_WARNINGS})
++# Compile with normal warnings
++# emscripten-forge: keep the build log readable
++add_definitions(${NORMAL_WARNINGS})
+ 
+ # Run the static analyzer
+ if(VORPALINE_WITH_CLANGSA)
+     add_definitions(--analyze)
+ endif()
+ 
+-# Emscripten optimization flags:
+-# see:
+-#https://kripken.github.io/emscripten-site/docs/optimizing/Optimizing-Code.html
+-# Note: they are added to CMAKE CXX and C flags later on, because the
+-# way add_flags() works may remove the second "-s" argument.
+-# Note: TOTAL_MEMORY needs to be a multiple of 16M
+-#       Ugly define to make main() kept alive (without it I think it is
+-#       seen as a C++ function with a mangled name that does not match
+-#       the name in EXPORTED_FUNCTIONS).
+-set(EM_COMMON_FLAGS
+-  -sUSE_GLFW=3
+-  -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=2
+-  -DGEO_WEBGL2
+-  -sTOTAL_MEMORY=268435456
+-  -sEXPORTED_FUNCTIONS='["_main","_file_system_changed_callback"]'
+-  -sEXPORTED_RUNTIME_METHODS='["ccall"]'
+-  -Dmain="EMSCRIPTEN_KEEPALIVE main"
+-)
+-set(EM_FLAGS_RELEASE -O3  ${EM_COMMON_FLAGS})
+-set(EM_FLAGS_DEBUG -O2 -s ASSERTIONS=2 -s SAFE_HEAP=1 -g ${EM_COMMON_FLAGS})
++# emscripten-forge: library build only. The optimization level comes
++# from EMCC_CFLAGS; the app flags (GLFW, WebGL, TOTAL_MEMORY, exported
++# main) are left to the programs that link geogram.
+ 
+ # Profiler compilation flags
+ if(VORPALINE_WITH_GPROF)
+@@ -149,24 +116,6 @@ if(VORPALINE_WITH_DDT)
+ endif()
+ 
+ 
+-# We only add the Emscripten flags here, because:
+-#   - they have two "-s xxxx -s yyyy" options, and
+-#     add_flags remove the duplicates, thus replacing
+-#     the two options with "-s xxxx yyyy" (the second
+-#     "-s" is removed)
+-#   - if we do add_flags() right after, this will also
+-#     remove the second "-s" flag.
+-# Thus we do that here, making sure that there is no
+-# call to add_flags() after.
+-
+-add_flags_no_remove_duplicates(CMAKE_CXX_FLAGS_RELEASE ${EM_FLAGS_RELEASE})
+-add_flags_no_remove_duplicates(CMAKE_C_FLAGS_RELEASE ${EM_FLAGS_RELEASE})
+-
+-add_flags_no_remove_duplicates(CMAKE_CXX_FLAGS_DEBUG ${EM_FLAGS_DEBUG})
+-add_flags_no_remove_duplicates(CMAKE_C_FLAGS_DEBUG ${EM_FLAGS_DEBUG})
+-
+-add_flags(CMAKE_EXE_LINKER_FLAGS ${EM_COMMON_FLAGS} -lnodefs.js)
+-
+ # Reset the warning level for third parties
+ function(vor_reset_warning_level)
+     remove_definitions(${FULL_WARNINGS})
