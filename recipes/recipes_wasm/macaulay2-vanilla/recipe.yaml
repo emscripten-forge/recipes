@@ -13,7 +13,7 @@ source:
   target_directory: web
 
 build:
-  number: 3
+  number: 0
 
 requirements:
   build:
@@ -33,45 +33,39 @@ requirements:
   - gettext
   - nodejs >=22
   host:
-  - 4ti2-static
   - libgc-static
-  - boost-cpp
-  - cddlib-static
-  - csdp
+  - libboost-headers
+  - libboost-static
   - eigen
   - fflas-ffpack
   - givaro-static
   - libflint-static
-  - givaro
   - glpk-static
-  - jansson
+  - jansson-static
   - libxml2-static
-  - lrslib-static
-  - mpfi
-  - topcom
-  - cohomcalg
-  - fplll
-  - libfrobby
-  - gmp
-  - xz
-  - memtailor
-  - mathic
+  - mpfi-static
+  - libfrobby-static
+  - gmp-static
+  - memtailor-static
+  - mathic-static
   - mathicgb
-  - mpfr
-  - mpsolve
-  - nauty
-  - normaliz
+  - mpfr-static
+  - mpsolve-static
+  - nauty-static
+  - normaliz-static
   - ntl-static
-  - libeantic
-  - openblas
-  - singular
-  - onetbb
-  - zlib
-  - libffi
-  - gfanlib
-  - msolve
-  - gdbm
-  - gtest
+  - libeantic-static
+  - libblas-static
+  - libcblas-static
+  - liblapack-static
+  - libflang-rt-static
+  - libsingular-static
+  - singular-data
+  - onetbb-static
+  - zlib-static
+  - libffi-static
+  - gdbm-static
+  - gtest-static
   - cocoalib-static
 
 tests:
@@ -81,6 +75,20 @@ tests:
     - bin/M2-binary.js
     - bin/M2.data
     - bin/M2.data.js
+    - bin/macaulay2-vanilla/M2-binary.js
+    - bin/macaulay2-vanilla/M2-binary.wasm
+    - bin/macaulay2-vanilla/M2.data
+    - bin/macaulay2-vanilla/M2.data.js
+    - bin/macaulay2-vanilla/M2.html
+    - bin/macaulay2-vanilla/M2-worker.js
+
+# MPSolve's thread pool and the static oneTBB archive reference the pthread
+# mutex/condvar/TLS API, which emscripten provides as single-threaded stubs;
+# the build is single-threaded and nothing is compiled with -pthread.
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
 
 about:
   homepage: https://macaulay2.com/
