@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(test_jasper C)
 
-find_package(JasPer REQUIRED)
+# CONFIG: on case-insensitive file systems CMake's own FindJasper.cmake would be used instead
+find_package(JasPer REQUIRED CONFIG)
 
 add_executable(test_jasper test_jasper.c)
 target_link_libraries(test_jasper PRIVATE JasPer::libjasper)
