@@ -3,7 +3,7 @@ context:
   version: 0.15.0
 
 build:
-  number: 0
+  number: 1
 
 outputs:
   - staging:
@@ -24,6 +24,8 @@ outputs:
         version }}.tar.gz
       patches:
       - patches/find-boost.patch
+      - patches/cppinterop-2.patch
+      - patches/wasm-expression.patch
 
   - package:
       name: ${{ name }}
@@ -61,6 +63,15 @@ outputs:
         files:
         - include/symengine/mp_class.h
         - lib/cmake/symengine/SymEngineConfig.cmake
+    - script: xeus-tester
+      files:
+        recipe:
+        - xeus_test_symengine.cpp
+      requirements:
+        build:
+        - xeus-tester
+        run:
+        - xeus-cpp
     - script: generic-testing
       requirements:
         build:
