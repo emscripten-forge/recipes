@@ -40,3 +40,9 @@ emcmake cmake ${CMAKE_ARGS} -S . -B _build_conda \
 cd _build_conda
 emmake make -j${CPU_COUNT:-4}
 emmake make install
+
+# the runtime as an ES module too, as in the npm package (npm/build.mjs does
+# the same): the JavaScript of pyjs-npm imports pyjs_runtime_browser.mjs
+RUNTIME=$PREFIX/lib_js/pyjs/pyjs_runtime_browser
+cp $RUNTIME.js $RUNTIME.mjs
+printf '\nexport default createModule;\n' >> $RUNTIME.mjs
