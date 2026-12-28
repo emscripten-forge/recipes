@@ -1,0 +1,147 @@
+diff --git a/python/src/interrupt.rs b/python/src/interrupt.rs
+index 7b262ae..ac4768d 100644
+--- a/python/src/interrupt.rs
++++ b/python/src/interrupt.rs
+@@ -3,20 +3,29 @@
+ //! handler of SIGINT on the main thread alone, between bytecodes, which a
+ //! call computing on the main thread would not reach before it returned.
+ 
++#[cfg(not(target_os = "emscripten"))]
+ use std::panic;
++#[cfg(not(target_os = "emscripten"))]
+ use std::sync::atomic::{AtomicBool, Ordering};
++#[cfg(not(target_os = "emscripten"))]
+ use std::thread::{self, Thread};
++#[cfg(not(target_os = "emscripten"))]
+ use std::time::Duration;
+ 
+-use grobx_core::{Cancel, Params};
++#[cfg(not(target_os = "emscripten"))]
++use grobx_core::Cancel;
++use grobx_core::Params;
++#[cfg(not(target_os = "emscripten"))]
+ use pyo3::exceptions::PyRuntimeError;
+ use pyo3::prelude::*;
+ 
+ /// How often the calling thread looks for a Ctrl-C while a call computes.
++#[cfg(not(target_os = "emscripten"))]
+ const POLL: Duration = Duration::from_millis(100);
+ 
+ /// The computing thread's stack: Linux's default for a process's main
+ /// thread, on which a call computed before it had a thread of its own.
++#[cfg(not(target_os = "emscripten"))]
+ const STACK: usize = 8 << 20;
+ 
+ /// `work` of `params`, computed on a thread of its own. The calling thread
+@@ -24,57 +33,75 @@ const STACK: usize = 8 << 20;
+ /// it raises the call's cancel flag, the caller's or one it gives the call,
+ /// waits for the work to stop, and raises the Ctrl-C's `KeyboardInterrupt`.
+ /// A panic of the work unwinds on the calling thread.
++///
++/// On Emscripten there is no worker thread: `work` runs on the calling
++/// thread, and Python signals raised outside it are checked around the call.
+ pub(crate) fn interruptible<T: Send>(
+     py: Python<'_>,
+     params: &mut Params,
+     work: impl FnOnce(&Params) -> T + Send,
+ ) -> PyResult<T> {
+-    let cancel = params
+-        .options
+-        .cancel
+-        .get_or_insert_with(Cancel::new)
+-        .clone();
+-    let params = &*params;
+-    let done = AtomicBool::new(false);
+-    let caller = thread::current();
+-    thread::scope(|scope| {
+-        let worker = thread::Builder::new()
+-            .name("grobx".to_string())
+-            .stack_size(STACK)
+-            .spawn_scoped(scope, || {
+-                let _finished = Finished {
+-                    done: &done,
+-                    caller: &caller,
+-                };
+-                work(params)
+-            })
+-            .map_err(|e| {
+-                PyRuntimeError::new_err(format!("grobx: the system refused the call a thread: {e}"))
+-            })?;
+-        let mut interrupt = None;
+-        while !done.load(Ordering::Acquire) {
+-            py.detach(|| thread::park_timeout(POLL));
+-            if interrupt.is_none()
+-                && let Err(e) = py.check_signals()
+-            {
+-                cancel.set();
+-                interrupt = Some(e);
++    #[cfg(target_os = "emscripten")]
++    {
++        let params = &*params;
++        py.check_signals()?;
++        let out = work(params);
++        py.check_signals()?;
++        Ok(out)
++    }
++    #[cfg(not(target_os = "emscripten"))]
++    {
++        let cancel = params
++            .options
++            .cancel
++            .get_or_insert_with(Cancel::new)
++            .clone();
++        let params = &*params;
++        let done = AtomicBool::new(false);
++        let caller = thread::current();
++        thread::scope(|scope| {
++            let worker = thread::Builder::new()
++                .name("grobx".to_string())
++                .stack_size(STACK)
++                .spawn_scoped(scope, || {
++                    let _finished = Finished {
++                        done: &done,
++                        caller: &caller,
++                    };
++                    work(params)
++                })
++                .map_err(|e| {
++                    PyRuntimeError::new_err(format!(
++                        "grobx: the system refused the call a thread: {e}"
++                    ))
++                })?;
++            let mut interrupt = None;
++            while !done.load(Ordering::Acquire) {
++                py.detach(|| thread::park_timeout(POLL));
++                if interrupt.is_none()
++                    && let Err(e) = py.check_signals()
++                {
++                    cancel.set();
++                    interrupt = Some(e);
++                }
+             }
+-        }
+-        let out = worker
+-            .join()
+-            .unwrap_or_else(|payload| panic::resume_unwind(payload));
+-        interrupt.map_or(Ok(out), Err)
+-    })
++            let out = worker
++                .join()
++                .unwrap_or_else(|payload| panic::resume_unwind(payload));
++            interrupt.map_or(Ok(out), Err)
++        })
++    }
+ }
+ 
+ /// Raises `done` and wakes `caller` as the computing thread ends, its work
+ /// returned or unwound.
++#[cfg(not(target_os = "emscripten"))]
+ struct Finished<'a> {
+     done: &'a AtomicBool,
+     caller: &'a Thread,
+ }
+ 
++#[cfg(not(target_os = "emscripten"))]
+ impl Drop for Finished<'_> {
+     fn drop(&mut self) {
+         self.done.store(true, Ordering::Release);
