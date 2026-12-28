@@ -1,0 +1,50 @@
+context:
+  name: sdl3_ttf
+  version: 3.2.2
+
+source:
+  url: https://github.com/libsdl-org/SDL_ttf/releases/download/release-${{ version }}/SDL3_ttf-${{ version }}.tar.gz
+  sha256: 63547d58d0185c833213885b635a2c0548201cc8f301e6587c0be1a67e1e045d
+
+build:
+  number: 0
+
+outputs:
+- package:
+    name: sdl3_ttf-static
+    version: ${{ version }}
+  requirements:
+    build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - cmake
+    - ninja
+    - pkg-config
+    host:
+    - freetype-static
+    - harfbuzz-static
+    run:
+    - ${{ pin_compatible('freetype-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('harfbuzz-static', lower_bound='x', upper_bound='x') }}
+  build:
+    script: build.sh
+  tests:
+  - package_contents:
+      lib:
+      - libSDL3_ttf.a
+      include:
+      - SDL3_ttf/SDL_ttf.h
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+about:
+  license: Zlib
+  license_file: LICENSE.txt
+  summary: TrueType font rendering for SDL3, for side modules of a runtime with SDL3 (pyjs)
+  homepage: https://github.com/libsdl-org/SDL_ttf
+
+extra:
+  recipe-maintainers:
+  - DerThorsten

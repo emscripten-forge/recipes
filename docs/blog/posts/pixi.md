@@ -15,3 +15,8 @@ pixi run setup
 # thats it! packages can now be built
 pixi run build-emscripten-wasm32-pkg recipes/recipes_emscripten/regex
 ```
+
+````{important}
+On the **6x** branch, wasm recipes live under `recipes/recipes_wasm/` (formerly `recipes/recipes_emscripten/`).
+See the [4x to 6x migration guide](../../development/migrating_4x_to_6x.md) for the directory rename and other recipe updates.
+````

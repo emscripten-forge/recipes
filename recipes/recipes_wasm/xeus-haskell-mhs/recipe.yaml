@@ -1,0 +1,58 @@
+context:
+  version: 0.5.0
+
+package:
+  name: xeus-haskell-mhs
+  version: ${{ version }}
+
+source:
+  url: https://github.com/jupyter-xeus/xeus-haskell/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: d67f1be71b87990688baac47c41f010b4b7e98c38a38e2d9920451a13813e85c
+
+build:
+  number: 0
+  skip: ${{ target_platform != "emscripten-wasm32" }}
+
+requirements:
+  build:
+  - ${{ compiler("cxx") }}
+  - ${{ compiler("c") }}
+  - cmake >=4.2
+  - ninja
+  - microhs ==0.17.11.0
+  host:
+  - nlohmann_json
+  - nlohmann_json-abi
+  - xeus >=7.0,<7.1
+  - xeus-lite-static >=6,<7
+
+tests:
+- package_contents:
+    files:
+    - bin/xhaskell-mhs.wasm
+    - bin/xhaskell-mhs.js
+    - share/jupyter/kernels/xhaskell-mhs/kernel.json
+    - share/licenses/xeus-haskell-mhs/licenses.toml
+- script: |
+    grep -Fq "${PREFIX}/bin/xhaskell-mhs" "${PREFIX}/share/jupyter/kernels/xhaskell-mhs/kernel.json"
+    test ! -e "$PREFIX/bin/xhaskell-ghc.wasm"
+    test ! -d "$PREFIX/share/microhs"
+    test ! -d "$PREFIX/share/xeus-haskell/ghc"
+- script: xeus-tester --kernel xeus-haskell-mhs --shim split-cells
+  files:
+    recipe:
+    - xeus_test.hs
+  requirements:
+    build:
+    - xeus-tester >=0.0.4
+    - playwright
+
+about:
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: MicroHs kernel for JupyterLite based on xeus
+  homepage: https://github.com/jupyter-xeus/xeus-haskell
+
+extra:
+  recipe-maintainers:
+  - tani

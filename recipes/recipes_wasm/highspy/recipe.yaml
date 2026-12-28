@@ -1,0 +1,77 @@
+context:
+  name: highspy
+  version: 1.16.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://files.pythonhosted.org/packages/source/h/highspy/highspy-${{ version }}.tar.gz
+  sha256: 09d0f85d61ca8b1caa0b7bcaa02e75a51d11aaa5ff789b9d19637a99db6c56d4
+  patches:
+  - 0001-clear-static-libpython.patch
+  - 0002-no-x87-sse-flags-on-emscripten.patch
+
+build:
+  number: 0
+  script: build.sh
+
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cross-python_${{ target_platform }}
+  - python
+  - pip
+  - cmake >=3.15
+  - ninja
+  - scikit-build-core >=0.3.3
+  - pybind11 <3
+  - numpy
+  host:
+  - python-dev
+  - pip
+  - pybind11 <3
+  - numpy
+  run:
+  - python
+  - numpy
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_highspy.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+about:
+  homepage: https://github.com/ERGO-Code/HiGHS
+  license: MIT AND Zlib
+  license_file:
+  - LICENSE.txt
+  - THIRD_PARTY_NOTICES.md
+  - extern/pdqsort/license.txt
+  summary: A thin set of pybind11 wrappers to HiGHS
+  repository: https://github.com/ERGO-Code/HiGHS
+
+extra:
+  recipe-maintainers:
+  - MRYingLee
