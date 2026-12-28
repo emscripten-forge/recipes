@@ -1,0 +1,103 @@
+context:
+  name: Macaulay2-vanilla
+  version: '1.26.06-vanilla.9'
+
+package:
+  name: ${{ name | lower }}
+  version: ${{ version | replace('-', '_') }}
+
+source:
+- url: https://github.com/pzinn/M2/archive/refs/tags/release-${{ version }}.tar.gz
+  sha256: b64dc8b66a21c5e28d004b0db7da6f1ec70e57930f57432e897b3576539f8326
+- git: https://github.com/wangyenshu/Macaulay2-web-assets.git
+  target_directory: web
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - autoconf
+  - automake
+  - libtool
+  - make
+  - cmake
+  - ${{ compiler("c") }}
+  - ${{ compiler('cxx') }}
+  - pkg-config
+  - autoconf-archive
+  - bison
+  - flex
+  - diffutils
+  - patch
+  - gettext
+  - nodejs >=22
+  host:
+  - libgc-static
+  - libboost-headers
+  - libboost-static
+  - eigen
+  - fflas-ffpack
+  - givaro-static
+  - libflint-static
+  - glpk-static
+  - jansson-static
+  - libxml2-static
+  - mpfi-static
+  - libfrobby-static
+  - gmp-static
+  - memtailor-static
+  - mathic-static
+  - mathicgb
+  - mpfr-static
+  - mpsolve-static
+  - nauty-static
+  - normaliz-static
+  - ntl-static
+  - libeantic-static
+  - libblas-static
+  - libcblas-static
+  - liblapack-static
+  - libflang-rt-static
+  - libsingular-static
+  - singular-data
+  - onetbb-static
+  - zlib-static
+  - libffi-static
+  - gdbm-static
+  - gtest-static
+  - cocoalib-static
+
+tests:
+- package_contents:
+    files:
+    - bin/M2-binary.wasm
+    - bin/M2-binary.js
+    - bin/M2.data
+    - bin/M2.data.js
+    - bin/macaulay2-vanilla/M2-binary.js
+    - bin/macaulay2-vanilla/M2-binary.wasm
+    - bin/macaulay2-vanilla/M2.data
+    - bin/macaulay2-vanilla/M2.data.js
+    - bin/macaulay2-vanilla/M2.html
+    - bin/macaulay2-vanilla/M2-worker.js
+
+# MPSolve's thread pool and the static oneTBB archive reference the pthread
+# mutex/condvar/TLS API, which emscripten provides as single-threaded stubs;
+# the build is single-threaded and nothing is compiled with -pthread.
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://macaulay2.com/
+  license: GPL-2.0-or-later
+  license_file:
+  - M2/Macaulay2/COPYING-GPL-2
+  - M2/Macaulay2/COPYING-GPL-3
+  summary: Paul Zinn-Justin's fork of Macaulay2, a system for computing in commutative algebra, algebraic geometry and related fields. 
+
+extra:
+  recipe-maintainers:
+  - wangyenshu

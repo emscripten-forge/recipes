@@ -1,0 +1,77 @@
+context:
+  version: 10.8.17
+
+package:
+  name: passagemath-libecm
+  version: ${{ version }}
+
+source:
+- url: https://pypi.org/packages/source/p/passagemath-libecm/passagemath_libecm-${{ version }}.tar.gz
+  sha256: 04c842add8c06a45dc0f7a689e58d4a6dcc47342c90e4e017e66a55f963a98e3
+
+build:
+  script: ${{ PYTHON }} -m pip install .
+  number: 0
+
+requirements:
+  build:
+  - python
+  - crossenv >=1.2
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("c") }}
+  - ${{ compiler("cxx") }}
+  - pip
+  - passagemath-setup
+  - passagemath-environment
+  - cython<3.3
+  - cysignals
+  - pkgconfig
+  - passagemath-abi == ${{ version }}
+  host:
+  - python-dev
+  - python
+  - ecm-static
+  - gmp-static
+  - cysignals
+  - memory-allocator
+  - passagemath-categories
+  run:
+  - python
+  - cysignals
+  - memory-allocator
+  - passagemath-categories
+  - passagemath-environment
+  - ${{ pin_compatible('ecm-static', lower_bound='x', upper_bound='x') }}
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_passagemath_libecm.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+    - passagemath-repl
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: GPL-2.0-or-later
+  license_file: README.rst
+  summary: 'passagemath: Elliptic curve method for integer factorization using GMP-ECM'
+  description: |
+    Distribution of a part of the Sage library.
+    It provides interfaces to GMP-ECM, the implementation
+    of the Elliptic Curve Method for integer factorization.
+
+extra:
+  emscripten_tests:
+    python:
+      pytest_files:
+      - test_passagemath_libecm.py
+  recipe-maintainers:
+  - mkoeppe
