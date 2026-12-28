@@ -1,5 +1,5 @@
 from .rattler_build import build_with_rattler
-from .constants import RECIPES_EMSCRIPTEN_DIR
+from .constants import RECIPES_EMSCRIPTEN_DIR, RECIPES_WASM_DIR
 from .find_recipes_with_changes import find_recipes_with_changes
 from .playwright import changed_recipes_need_playwright
 from .lint import lint_recipe_file, lint_recipes
@@ -100,14 +100,26 @@ app.add_typer(bot_app, name="bot")
 def bump_recipes_versions(target_branch_name: str):
     from .bot.bump_recipes_versions import bump_recipe_versions
 
-    bump_recipe_versions(RECIPES_EMSCRIPTEN_DIR, target_branch_name)
+    # Branch switch happens inside bump_recipe_versions
+    if target_branch_name == "emscripten-4x":
+        recipe_dirs = [RECIPES_EMSCRIPTEN_DIR]
+    else:
+        recipe_dirs = [RECIPES_WASM_DIR]
+
+    for recipe_dir in recipe_dirs:
+        bump_recipe_versions(recipe_dir, target_branch_name)
 
 
 @bot_app.command()
 def update_matplotlib_fontcache(target_branch_name: str):
     from .bot.update_matplotlib_fontcache import update_matplotlib_fontcache
 
-    update_matplotlib_fontcache(RECIPES_EMSCRIPTEN_DIR, target_branch_name)
+    recipe_dir = (
+        RECIPES_EMSCRIPTEN_DIR
+        if target_branch_name == "emscripten-4x"
+        else RECIPES_WASM_DIR
+    )
+    update_matplotlib_fontcache(recipe_dir, target_branch_name)
 
 
 @build_app.command("needs-playwright")
@@ -167,7 +179,7 @@ def sync(
         help="Apply file changes on a new branch and print the PR title/body without committing or opening a PR",
     ),
 ):
-    """Sync recipe changes from main onto a migration branch and open a PR."""
+    """Sync recipe changes onto a migration branch and open a PR."""
     from .sync_migration_branch import sync_migration_branch
 
     sync_migration_branch(migration_ref, old, new, dry_run=dry_run)

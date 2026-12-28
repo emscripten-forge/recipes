@@ -49,6 +49,16 @@ int main(void) {
 
     CHECK(ColorToInt(WHITE) == -1);
 
+    // HDR (SUPPORT_FILEFORMAT_HDR): a 1x1 Radiance image, RGBE (128, 64, 32, 129)
+    // = (1.0, 0.5, 0.25) as float RGB
+    const unsigned char hdr[] = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n\x80\x40\x20\x81";
+    Image hdr_image = LoadImageFromMemory(".hdr", hdr, (int) sizeof(hdr) - 1);
+    CHECK(hdr_image.width == 1 && hdr_image.height == 1);
+    CHECK(hdr_image.format == PIXELFORMAT_UNCOMPRESSED_R32G32B32);
+    const float *rgb = (const float *) hdr_image.data;
+    CHECK(rgb[0] == 1.0f && rgb[1] == 0.5f && rgb[2] == 0.25f);
+    UnloadImage(hdr_image);
+
     printf("raylib test passed\n");
     return 0;
 }

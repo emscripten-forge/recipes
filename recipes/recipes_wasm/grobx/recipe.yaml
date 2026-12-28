@@ -1,0 +1,130 @@
+context:
+  name: grobx
+  version: 0.202.2
+
+source:
+  url: https://github.com/code1-de/grobx/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 77a5c05631b0e99a0c868846bb989816c2a38c8e48cb8bf7d3aba94bec81c2eb
+  patches:
+  - patches/0001-core-build-on-emscripten.patch
+  - patches/0002-python-run-calls-on-the-calling-thread-on-emscripten.patch
+  # Upstream PR https://github.com/code1-de/grobx/pull/1: do not require
+  # BRiAl for grobx_sage's Boolean polynomial ring support.
+  - patches/0003-grobx_sage-lazy-import-BooleanPolynomialRing.patch
+
+build:
+  number: 0
+
+outputs:
+- package:
+    name: ${{ name }}
+    version: ${{ version }}
+
+  build:
+    script: build-grobx.sh
+    files:
+      exclude:
+      - '**/__pycache__/**'
+      - '**/*.pyc'
+    python:
+      skip_pyc_compilation:
+      - '**/*.py'
+
+  requirements:
+    build:
+    - cross-python_${{ target_platform }}
+    - rust-nightly
+    - maturin
+    - python
+    - pip
+    host:
+    - python-dev
+    run:
+    - python
+
+  tests:
+  - package_contents:
+      site_packages:
+      - grobx/__init__.py
+      - grobx/grobx.abi3.so
+  - script: pytester
+    files:
+      recipe:
+      - test_grobx.py
+    requirements:
+      build:
+      - pytester
+      run:
+      - pytester-run
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+- package:
+    name: ${{ name }}-sage
+    version: ${{ version }}
+
+  build:
+    noarch: python
+    # pure-python noarch package: install with the native build python
+    # (cross-python cannot be activated for target_platform=noarch)
+    script: python -m pip install ./sage --no-deps --no-build-isolation --prefix=${PREFIX} -vv
+    files:
+      exclude:
+      - '**/__pycache__/**'
+      - '**/*.pyc'
+      - '**/test_*.py'
+    python:
+      skip_pyc_compilation:
+      - '**/*.py'
+
+  requirements:
+    build:
+    # same python version as the (emscripten) host python, so pip installs
+    # into the matching lib/pythonX.Y/site-packages
+    - python ${{ python_min }}.*
+    - pip
+    - hatchling
+    host:
+    - python =${{ python_min }}
+    run:
+    - python >=${{ python_min }}
+    - ${{ pin_subpackage('grobx', upper_bound='x.x.x') }}
+    - passagemath-categories
+    - passagemath-environment
+
+  tests:
+  - package_contents:
+      site_packages:
+      - grobx_sage
+  - script: pytester
+    files:
+      recipe:
+      - test_grobx_sage.py
+    requirements:
+      build:
+      - pytester
+      run:
+      - pytester-run
+  - script: target_platform=${{ host_platform }} generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+about:
+  license: GPL-3.0-only
+  license_file: LICENSE
+  summary: Fast reduced Gröbner (Groebner) bases by F4 over GF(2), GF(p), and the rationals
+  description: |
+    grobx computes reduced Gröbner bases of polynomial ideals over prime fields
+    GF(p), p a prime below 2^64, and over the rationals.  This package provides
+    the Python extension module `grobx`; the companion `grobx-sage` package
+    provides the `grobx_sage` interface for Sage polynomial ideals.
+  homepage: https://grobx.com
+  repository: https://github.com/code1-de/grobx
+  documentation: https://github.com/code1-de/grobx/blob/master/MANUAL.md
+
+extra:
+  recipe-maintainers:
+  - mkoeppe
