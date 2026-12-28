@@ -1,0 +1,15 @@
+--- a/matlab/dseries/src/utilities/x13/select_x13_binary.m	2026-12-14 04:17:46
++++ b/matlab/dseries/src/utilities/x13/select_x13_binary.m	2026-12-14 04:17:46
+@@ -37,7 +37,11 @@
+ elseif isunix()
+     x13_binary = sprintf('%s%s%s%s%s%s', dseries_x13_root, 'linux', filesep, '64', filesep, 'x13as');
+     if ~isfile(x13_binary)
+-        [status, x13_binary] = system('command -v x13as');
++        try
++            [status, x13_binary] = system('command -v x13as');
++        catch
++            status = 1; % system() is not available (e.g. in WebAssembly)
++        end
+         if ~status
+             x13_binary = deblank(x13_binary);
+         end
