@@ -1,0 +1,44 @@
+context:
+  name: loguru-cpp
+  # upstream has no release since 2019; pin the commit used by conda-forge
+  version: "2.2.0"
+  git_hash: f9a628b67bf960bbeb6eddd1227a3e6f4d631f1c
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  git: https://github.com/emilk/loguru.git
+  rev: ${{ git_hash }}
+
+build:
+  number: 0
+  script:
+  - cmake ${CMAKE_ARGS} -S . -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$PREFIX -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DLOGURU_WITH_STREAMS=ON -DLOGURU_STACKTRACES=OFF -DCMAKE_CXX_FLAGS="-fwasm-exceptions -fPIC"
+  - ninja -C build install
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - ninja
+
+tests:
+- package_contents:
+    files:
+    - include/loguru/loguru.hpp
+    - lib/libloguru.a
+    - lib/cmake/loguru/loguru-config.cmake
+
+about:
+  homepage: https://github.com/emilk/loguru
+  repository: https://github.com/emilk/loguru
+  license: Unlicense
+  license_file: LICENSE
+  summary: A lightweight C++ logging library (static, wasm)
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

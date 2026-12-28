@@ -1,0 +1,64 @@
+context:
+  name: f2cblaslapack
+  version: 3.8.0.q2
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+# The upstream tarball carries no LICENSE file: the sources are the f2c
+# translations that PETSc redistributes under its own BSD-2-Clause license.
+- url: https://web.cels.anl.gov/projects/petsc/download/externalpackages/f2cblaslapack-${{ version }}.tar.gz
+  sha256: 12fa8d5001e313aeeea22eb2054883f59e3e3c656f11129f31abb02ddbf8ad60
+- path: LICENSE
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - make
+  - sed
+
+tests:
+- package_contents:
+    files:
+    - lib/libf2cblas.a
+    - lib/libf2clapack.a
+    - lib/pkgconfig/f2cblas.pc
+    - lib/pkgconfig/f2clapack.pc
+- script: test_f2cblaslapack.sh
+  files:
+    recipe:
+    - test_f2cblaslapack.c
+    - test_f2cblaslapack.sh
+  requirements:
+    build:
+    - ${{ compiler('c') }}
+    - nodejs
+    - pkg-config
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://petsc.org/
+  repository: https://gitlab.com/petsc/petsc
+  license: BSD-2-Clause
+  license_file: LICENSE
+  summary: BLAS and LAPACK in C, as bundled with PETSc
+  description: |
+    f2cblaslapack is PETSc's C translation (via f2c) of the reference BLAS and
+    LAPACK routines. The entry points use the plain C calling convention, with no
+    hidden Fortran CHARACTER lengths and no Fortran runtime, so it can be linked
+    from C with emcc. It is the BLAS/LAPACK implementation PETSc itself uses when
+    built with a C compiler only.
+  documentation: https://petsc.org/release/
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET

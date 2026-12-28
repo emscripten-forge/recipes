@@ -1,0 +1,67 @@
+context:
+  name: GenomicRanges
+  version: 1.66.0
+
+package:
+  name: bioconductor-${{ name | lower }}
+  version: ${{ version }}
+
+source:
+  url:
+  - https://www.bioconductor.org/packages/release/bioc/src/contrib/${{ name }}_${{ version }}.tar.gz
+  - https://bioarchive.galaxyproject.org/${{ name }}_${{ version }}.tar.gz
+  - https://depot.galaxyproject.org/software/bioconductor-${{ name|lower }}/bioconductor-${{ name|lower }}_${{ version 
+    }}_src_all.tar.gz
+  sha256: fc0706674f7ebd373c8412371251407391397fab276a6685b3e51a55fa41aa51
+
+build:
+  number: 0
+  skip: ${{ r_base >= '4.6.0' }}
+  noarch: generic # Pure R package, but not noarch on bioconda yet
+  script: $R CMD INSTALL $R_ARGS .
+
+requirements:
+  build:
+  - cross-r-base ==${{ r_base }}
+  - ${{ compiler('c') }}
+  - bioconductor-biocgenerics
+  - bioconductor-iranges
+  - bioconductor-s4vectors
+  - bioconductor-seqinfo
+  host:
+  - r-base ==${{ r_base }}
+  - bioconductor-biocgenerics >=0.53.2
+  - bioconductor-iranges >=2.47.3
+  - bioconductor-s4vectors >=0.51.9
+  - bioconductor-seqinfo >=0.99.3
+  run:
+  - bioconductor-biocgenerics >=0.53.2
+  - bioconductor-iranges >=2.47.3
+  - bioconductor-s4vectors >=0.51.9
+  - bioconductor-seqinfo >=0.99.3
+
+tests:
+- package_contents:
+    files:
+    - lib/R/library/${{ name }}/R/${{ name }}*
+- script:
+  - run_r_test test_${{ name }}.R
+  files:
+    recipe:
+    - test_${{ name }}.R
+  requirements:
+    build:
+    - r-wasm-tester
+
+about:
+  homepage: https://bioconductor.org/packages/${{ name }}
+  repository: https://github.com/Bioconductor/${{ name }}
+  license: Artistic-2.0
+  license_file:
+  - ${{ PREFIX }}/lib/R/share/licenses/Artistic-2.0
+  summary: Representation and manipulation of genomic intervals
+
+extra:
+  recipe-maintainers:
+  - DerThorsten
+  - IsabelParedes
