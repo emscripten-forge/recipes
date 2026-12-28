@@ -1,0 +1,259 @@
+diff -ruN a/JuPyMake.py b/JuPyMake.py
+--- a/JuPyMake.py	1970-01-01 00:00:00.000000000 +0000
++++ b/JuPyMake.py	2026-12-28 18:06:27.064557320 +0000
+@@ -0,0 +1,200 @@
++# sage_setup: distribution = sagemath-polymake
++"""
++Python interface to the polymake bridge library for WebAssembly.
++
++On Emscripten, polymake and its application modules are linked into a single
++Emscripten side module, ``libpolymake-wasm.so``, that exports a small C API.
++On other platforms the ``JuPyMake`` extension module is compiled from
++``JuPyMake.cpp`` instead; this module is only installed for Emscripten.
++"""
++
++import ctypes
++import glob
++import os
++import posixpath
++import sys
++
++
++class PolymakeError(RuntimeError):
++    """Raised when polymake reports an error."""
++
++
++_lib = None
++_initialized = False
++
++
++def _detect_root():
++    """Return the installation prefix that contains ``share/polymake``."""
++    for name in ("POLYMAKE_PREFIX", "PREFIX", "CONDA_PREFIX"):
++        value = os.environ.get(name)
++        if value and os.path.isdir(posixpath.join(value, "share", "polymake")):
++            return value
++    for value in (sys.prefix, "/"):
++        if value and os.path.isdir(posixpath.join(value, "share", "polymake")):
++            return value
++    return "/"
++
++
++def _perl5lib(root):
++    """Return the PERL5LIB search path for the Perl data in the wasm runtime."""
++    base = posixpath.join(root, "lib", "perl5")
++    dirs = []
++    for pattern in ("*/site_perl", "site_perl", "*/core_perl", "core_perl"):
++        if pattern.startswith("*"):
++            matches = sorted(glob.glob(posixpath.join(base, pattern)))
++        else:
++            matches = [posixpath.join(base, pattern)]
++        for path in matches:
++            if os.path.isdir(path) and path not in dirs:
++                dirs.append(path)
++    if not dirs:
++        dirs.append(posixpath.join(base, "core_perl"))
++    return ":".join(dirs)
++
++
++def _configure_environment():
++    """Set the paths that the C bridge reads from the environment."""
++    root = _detect_root()
++    os.environ.setdefault("POLYMAKE_WASM_INSTALL_TOP",
++                          posixpath.join(root, "share", "polymake"))
++    os.environ.setdefault("POLYMAKE_WASM_INSTALL_ARCH",
++                          posixpath.join(root, "lib", "polymake"))
++    os.environ.setdefault("POLYMAKE_WASM_PERL5LIB", _perl5lib(root))
++    os.environ.setdefault("PERL5LIB", os.environ["POLYMAKE_WASM_PERL5LIB"])
++    os.environ.setdefault("POLYMAKE_CONFIG_PATH", "none")
++
++    singular = posixpath.join(root, "share", "singular")
++    os.environ.setdefault("SINGULAR_ROOT_DIR", singular)
++    os.environ.setdefault("SINGULAR_DEFAULT_DIR", singular)
++    os.environ.setdefault("SINGULAR_BIN_DIR", singular)
++    os.environ.setdefault("SINGULAR_EXECUTABLE", posixpath.join(singular, "Singular"))
++    os.environ.setdefault("SINGULARPATH", posixpath.join(singular, "LIB"))
++    return root
++
++
++def _load_library(root):
++    """Load and configure the polymake bridge side module."""
++    candidates = []
++    configured = os.environ.get("POLYMAKE_WASM_LIBRARY")
++    if configured:
++        candidates.append(configured)
++    candidates.append(posixpath.join(root, "lib", "libpolymake-wasm.so"))
++    candidates.append("libpolymake-wasm.so")
++
++    last_error = None
++    handle = None
++    for path in candidates:
++        if os.path.isabs(path) and not os.path.exists(path):
++            continue
++        try:
++            handle = ctypes.CDLL(path, getattr(ctypes, "RTLD_GLOBAL", 0x100))
++            break
++        except OSError as error:
++            last_error = error
++    if handle is None:
++        raise ImportError("cannot load the polymake bridge library: %s" % (last_error,))
++
++    handle.polymake_init.argtypes = [ctypes.c_char_p]
++    handle.polymake_init.restype = ctypes.c_int
++    handle.polymake_execute.argtypes = [ctypes.c_char_p]
++    handle.polymake_execute.restype = ctypes.c_int
++    for name in ("polymake_last_stdout", "polymake_last_stderr",
++                 "polymake_last_error", "polymake_greeting"):
++        function = getattr(handle, name)
++        function.argtypes = []
++        function.restype = ctypes.c_char_p
++
++    handle.polymake_complete.argtypes = [ctypes.c_char_p]
++    handle.polymake_complete.restype = ctypes.c_int
++    handle.polymake_complete_offset.argtypes = []
++    handle.polymake_complete_offset.restype = ctypes.c_int
++    handle.polymake_complete_append.argtypes = []
++    handle.polymake_complete_append.restype = ctypes.c_int
++    handle.polymake_complete_count.argtypes = []
++    handle.polymake_complete_count.restype = ctypes.c_int
++    handle.polymake_complete_item.argtypes = [ctypes.c_int]
++    handle.polymake_complete_item.restype = ctypes.c_char_p
++
++    handle.polymake_context_help.argtypes = [
++        ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int]
++    handle.polymake_context_help.restype = ctypes.c_int
++    handle.polymake_context_help_count.argtypes = []
++    handle.polymake_context_help_count.restype = ctypes.c_int
++    handle.polymake_context_help_item.argtypes = [ctypes.c_int]
++    handle.polymake_context_help_item.restype = ctypes.c_char_p
++    return handle
++
++
++def _get_library():
++    global _lib
++    if _lib is None:
++        root = _configure_environment()
++        _lib = _load_library(root)
++    return _lib
++
++
++def _decode(value):
++    if not value:
++        return ""
++    return value.decode("utf-8", "replace")
++
++
++def _error_message(lib):
++    return _decode(lib.polymake_last_error())
++
++
++def InitializePolymake():
++    """Initialize the embedded polymake interpreter in application ``polytope``."""
++    global _initialized
++    if not _initialized:
++        lib = _get_library()
++        if lib.polymake_init(b"polytope") != 0:
++            raise PolymakeError(_error_message(lib))
++        _initialized = True
++    return True
++
++
++def ExecuteCommand(input):
++    """Execute a polymake command and return ``(parsed, stdout, stderr, error)``."""
++    InitializePolymake()
++    lib = _get_library()
++    if isinstance(input, bytes):
++        command = input
++    else:
++        command = str(input).encode("utf-8")
++    parsed = lib.polymake_execute(command)
++    return (bool(parsed),
++            _decode(lib.polymake_last_stdout()),
++            _decode(lib.polymake_last_stderr()),
++            _error_message(lib))
++
++
++def GetCompletion(input):
++    """Return ``(offset, append_character, completions)`` for partial input."""
++    InitializePolymake()
++    lib = _get_library()
++    command = input if isinstance(input, bytes) else str(input).encode("utf-8")
++    if lib.polymake_complete(command) == 0:
++        raise PolymakeError(_error_message(lib))
++    offset = lib.polymake_complete_offset()
++    append_code = lib.polymake_complete_append()
++    append = chr(append_code) if append_code else ""
++    completions = [
++        _decode(lib.polymake_complete_item(i))
++        for i in range(lib.polymake_complete_count())
++    ]
++    return (offset, append, completions)
++
++
++def GetContextHelp(input, position=-1, full=False, html=False):
++    """Return the context help strings for the item near ``position``."""
++    InitializePolymake()
++    lib = _get_library()
++    command = input if isinstance(input, bytes) else str(input).encode("utf-8")
++    if lib.polymake_context_help(command, int(position), int(bool(full)),
++                                 int(bool(html))) == 0:
++        raise PolymakeError(_error_message(lib))
++    return [
++        _decode(lib.polymake_context_help_item(i))
++        for i in range(lib.polymake_context_help_count())
++    ]
+diff -ruN a/MANIFEST.in b/MANIFEST.in
+--- a/MANIFEST.in	2026-12-16 00:04:23.145217000 +0000
++++ b/MANIFEST.in	2026-12-28 18:06:30.975379311 +0000
+@@ -14,6 +14,7 @@
+ 
+ # JupyMake
+ include JuPyMake.cpp
++include JuPyMake.py
+ 
+ include repair_wheel.py
+ 
+diff -ruN a/setup.py b/setup.py
+--- a/setup.py	2026-12-16 00:04:23.145217000 +0000
++++ b/setup.py	2026-12-28 18:13:46.472833841 +0000
+@@ -3,6 +3,7 @@
+ # PEP 517 builds do not have . in sys.path
+ import os
+ import sys
++import sysconfig
+ sys.path.insert(0, os.path.dirname(__file__))
+ 
+ from setuptools import Extension
+@@ -30,7 +31,28 @@
+                       extra_link_args=aliases['POLYMAKE_LIBEXTRA'])]
+ 
+ 
+-sage_setup(['sagemath-polymake'],
+-           recurse_packages=('sage', 'passagemath_polymake'),
+-           spkgs=['polymake'],
+-           ext_modules=ext_modules)
++def _targets_emscripten():
++    return (sys.platform == "emscripten"
++            or sysconfig.get_platform().startswith("emscripten")
++            or os.environ.get("target_platform", "").startswith("emscripten"))
++
++
++if _targets_emscripten():
++    # On WebAssembly, polymake is provided by a pre-linked side module
++    # (libpolymake-wasm.so) and JuPyMake is the pure-Python ctypes wrapper in
++    # JuPyMake.py, so no C++ extension needs to be compiled or linked.
++    from sage_setup import find as sage_setup_find
++    _find_python_sources = sage_setup_find.find_python_sources
++
++    def find_python_sources(*args, **kwargs):
++        python_packages, python_modules, cython_modules = _find_python_sources(*args, **kwargs)
++        return python_packages, list(python_modules) + ["JuPyMake"], cython_modules
++
++    sage_setup_find.find_python_sources = find_python_sources
++    sage_setup(['sagemath-polymake'],
++               recurse_packages=('sage', 'passagemath_polymake'))
++else:
++    sage_setup(['sagemath-polymake'],
++               recurse_packages=('sage', 'passagemath_polymake'),
++               spkgs=['polymake'],
++               ext_modules=ext_modules)

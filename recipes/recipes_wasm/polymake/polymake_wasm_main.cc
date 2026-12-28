@@ -57,6 +57,10 @@ namespace {
 
 std::unique_ptr<polymake::Main> interp;
 std::string last_stdout, last_stderr, last_error;
+std::vector<std::string> last_completions;
+std::vector<std::string> last_help;
+int completion_offset = 0;
+char completion_append = 0;
 
 const char* env_or(const char* name, const char* fallback)
 {
@@ -140,7 +144,70 @@ const char* polymake_greeting()
    return greeting.c_str();
 }
 
+/* Tab completion.  polymake_complete fills the static result buffers below;
+ * return 0 on failure (the message is in polymake_last_error()). */
+EMSCRIPTEN_KEEPALIVE
+int polymake_complete(const char* input)
+{
+   last_error.clear();
+   last_completions.clear();
+   completion_offset = 0;
+   completion_append = 0;
+   if (!ensure_interp())
+      return 0;
+   try {
+      const auto result = interp->shell_complete(input ? input : "");
+      completion_offset = std::get<0>(result);
+      completion_append = std::get<1>(result);
+      last_completions = std::get<2>(result);
+      return 1;
+   } catch (const std::exception& ex) {
+      last_error = ex.what();
+      return 0;
+   }
+}
+
+EMSCRIPTEN_KEEPALIVE int polymake_complete_offset() { return completion_offset; }
+EMSCRIPTEN_KEEPALIVE int polymake_complete_append() { return static_cast<unsigned char>(completion_append); }
+EMSCRIPTEN_KEEPALIVE int polymake_complete_count() { return static_cast<int>(last_completions.size()); }
+EMSCRIPTEN_KEEPALIVE const char* polymake_complete_item(int index)
+{
+   if (index < 0 || index >= static_cast<int>(last_completions.size()))
+      return "";
+   return last_completions[static_cast<size_t>(index)].c_str();
+}
+
+/* Context help.  A negative position means "end of input". */
+EMSCRIPTEN_KEEPALIVE
+int polymake_context_help(const char* input, int position, int full, int html)
+{
+   last_error.clear();
+   last_help.clear();
+   if (!ensure_interp())
+      return 0;
+   try {
+      const size_t pos = position < 0 ? std::string::npos
+                                      : static_cast<size_t>(position);
+      last_help = interp->shell_context_help(input ? input : "", pos,
+                                             full != 0, html != 0);
+      return 1;
+   } catch (const std::exception& ex) {
+      last_error = ex.what();
+      return 0;
+   }
+}
+
+EMSCRIPTEN_KEEPALIVE int polymake_context_help_count() { return static_cast<int>(last_help.size()); }
+EMSCRIPTEN_KEEPALIVE const char* polymake_context_help_item(int index)
+{
+   if (index < 0 || index >= static_cast<int>(last_help.size()))
+      return "";
+   return last_help[static_cast<size_t>(index)].c_str();
+}
+
 } // extern "C"
+
+#ifndef POLYMAKE_WASM_LIBRARY
 
 namespace {
 
@@ -616,3 +683,5 @@ int main(int argc, char** argv)
 
    return repl(application);
 }
+
+#endif // !POLYMAKE_WASM_LIBRARY
