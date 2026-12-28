@@ -1,0 +1,77 @@
+context:
+  name: geogram
+  version: 0.0.7
+
+source:
+  url: https://files.pythonhosted.org/packages/source/g/geogram/geogram-${{ version }}.tar.gz
+  sha256: e3ac08a5a67f237274b059b5d3a9b5d7aa2c6be5dc656c4f4681df716706786d
+  patches:
+  # Link against the libgeogram package instead of building the vendored
+  # geogram copy (used when GEOGRAM_LIBRARY / GEOGRAM_INCLUDE_DIR are given),
+  # and don't link OpenMP: recipes are built without threads.
+  - patches/0001-use-installed-geogram-no-openmp.patch
+
+build:
+  number: 0
+
+outputs:
+- package:
+    name: geogram
+    version: ${{ version }}
+  build:
+    script: build.sh
+    files:
+      exclude:
+      - '**/__pycache__/**'
+      - '**/*.pyc'
+    python:
+      skip_pyc_compilation:
+      - '**/*.py'
+  requirements:
+    build:
+    - ${{ compiler("cxx") }}
+    - cross-python_${{ target_platform }}
+    - cmake >=4.0
+    - ninja
+    - nanobind <2.10.2
+    - scikit-build-core
+    - python
+    - pip
+    host:
+    - python-dev
+    - libgeogram
+    run:
+    - python
+    - numpy
+  tests:
+  - script: pytester
+    files:
+      recipe:
+      - test_geogram.py
+    requirements:
+      build:
+      - pytester
+      run:
+      - pytester-run
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+about:
+  homepage: https://github.com/PlathC/grampy
+  repository: https://github.com/PlathC/grampy
+  # Upstream ships no LICENSE file yet; its only license statement is the
+  # "License :: OSI Approved :: BSD License" classifier in the sdist metadata,
+  # which does not say which BSD variant. Switch to the real LICENSE file
+  # (and SPDX id) once upstream adds one.
+  license: LicenseRef-BSD-unspecified
+  license_file: PKG-INFO
+  summary: Python bindings for geogram (Voronoi and power diagrams, meshes)
+  description: |
+    nanobind bindings for the geogram geometry library: restricted Voronoi
+    and power (Laguerre) diagrams of 2D and 3D domains, as numpy arrays.
+
+extra:
+  recipe-maintainers:
+  - mmesch
