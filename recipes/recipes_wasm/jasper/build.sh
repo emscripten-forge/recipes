@@ -29,6 +29,7 @@ emcmake cmake -GNinja \
     -DJAS_STRICT=OFF \
     -DJAS_ENABLE_CXX=OFF \
     -DJAS_ENABLE_CMAKE_PACKAGE_CONFIG=ON \
+    -DJAS_ENABLE_CMAKE_PACKAGE_CONFIG_CPS=OFF \
     ..
 
 ninja install

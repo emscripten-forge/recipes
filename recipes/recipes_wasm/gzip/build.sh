@@ -1,13 +1,9 @@
-#!/bin/bash
-set -eo pipefail
+export EMCC_CFLAGS="${EMCC_CFLAGS} -Oz"
 
 emconfigure ./configure \
-    CFLAGS="$CFLAGS -Os" \
     LDFLAGS="$LDFLAGS"
 
 CONFIG_LDFLAGS="\
-    -Os \
-    --minify=0 \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXIT_RUNTIME=1 \
     -sEXPORTED_FUNCTIONS=_main,_raise \
