@@ -1,11 +1,11 @@
 context:
-  version: 7.0.0
+  version: 7.1.0
   name: pyjs
-  build_number: 2
+  build_number: 0
 
 source:
   url: https://github.com/emscripten-forge/pyjs/archive/refs/tags/${{ version }}.tar.gz
-  sha256: 1f1fd204cc3829056a037d3d9738734c066e0faa1481b0dc1ca22906ae691244
+  sha256: 36e6b1facfea8f49c90a3a6273b00768feabd13bc6befeaeea1d48598abd493a
 build:
   number: ${{ build_number }}
 
@@ -23,6 +23,8 @@ outputs:
     - make
     # bundles src/js (TypeScript) into libpyjs
     - esbuild
+    # the WebGPU port (emdawnwebgpu) is patched at configure time
+    - patch
     host:
     - libpython-static
     # headers + sources, compiled into libpyjs
@@ -84,7 +86,10 @@ outputs:
     script: echo "nothing to do here, we take all content from the pyjs-build package"
     files:
       exclude:
-      - "**/*.py"
+      # the python module (package pyjs). Not "**/*.py": the patched WebGPU
+      # port in share/pyjs/emdawnwebgpu (emdawnwebgpu.port.py), which the
+      # cmake config of libpyjs links, belongs to this package
+      - lib/python*/**
       - lib_js/pyjs/pyjs_runtime_browser.*
   requirements:
     host:
@@ -101,6 +106,8 @@ outputs:
           - include/pyjs/pyjs.h
           - lib/cmake/pyjs/pyjsConfig.cmake
           - lib/cmake/pyjs/pyjsTargets.cmake
+          - share/pyjs/emdawnwebgpu/emdawnwebgpu.port.py
+          - share/pyjs/emdawnwebgpu/webgpu/src/webgpu.cpp
     - script: generic-testing
       requirements:
         build:
@@ -117,7 +124,7 @@ outputs:
     script: echo "nothing to do here, we take all content from the pyjs-build package"
     files:
       include:
-      - "**/*.py"
+      - lib/python*/**/*.py
 
   requirements:
     run:

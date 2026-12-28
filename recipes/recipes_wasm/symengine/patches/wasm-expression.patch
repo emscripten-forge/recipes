@@ -1,0 +1,79 @@
+--- a/symengine/integer.h
++++ b/symengine/integer.h
+@@ -190,19 +190,16 @@
+         return a->as_integer_class() < b->as_integer_class();
+     }
+ };
++//! \return RCP<const Integer> from integer_class
++SYMENGINE_EXPORT RCP<const Integer> integer(integer_class i);
++
+ //! \return RCP<const Integer> from integral values
+ template <typename T>
+ inline typename std::enable_if<std::is_integral<T>::value,
+                                RCP<const Integer>>::type
+ integer(T i)
+ {
+-    return make_rcp<const Integer>(integer_class(i));
+-}
+-
+-//! \return RCP<const Integer> from integer_class
+-inline RCP<const Integer> integer(integer_class i)
+-{
+-    return make_rcp<const Integer>(std::move(i));
++    return integer(integer_class(i));
+ }
+
+ //! Integer Square root
+--- a/symengine/integer.cpp
++++ b/symengine/integer.cpp
+@@ -5,6 +5,11 @@
+
+ namespace SymEngine
+ {
++
++RCP<const Integer> integer(integer_class i)
++{
++    return make_rcp<const Integer>(std::move(i));
++}
+
+ hash_t Integer::__hash__() const
+ {
+--- a/symengine/pow.h
++++ b/symengine/pow.h
+@@ -61,15 +61,9 @@
+ //! Expand the power expression
+ SYMENGINE_EXPORT RCP<const Basic> pow_expand(const RCP<const Pow> &self);
+ //! \return square root of `x`
+-inline RCP<const Basic> sqrt(const RCP<const Basic> &x)
+-{
+-    return pow(x, div(one, integer(2)));
+-}
++SYMENGINE_EXPORT RCP<const Basic> sqrt(const RCP<const Basic> &x);
+ //! \return cube root of `x`
+-inline RCP<const Basic> cbrt(const RCP<const Basic> &x)
+-{
+-    return pow(x, div(one, integer(3)));
+-}
++SYMENGINE_EXPORT RCP<const Basic> cbrt(const RCP<const Basic> &x);
+
+ } // namespace SymEngine
+
+--- a/symengine/pow.cpp
++++ b/symengine/pow.cpp
+@@ -6,6 +6,16 @@
+
+ namespace SymEngine
+ {
++
++RCP<const Basic> sqrt(const RCP<const Basic> &x)
++{
++    return pow(x, div(one, integer(2)));
++}
++
++RCP<const Basic> cbrt(const RCP<const Basic> &x)
++{
++    return pow(x, div(one, integer(3)));
++}
+
+ Pow::Pow(const RCP<const Basic> &base, const RCP<const Basic> &exp)
+     : base_{base}, exp_{exp}
