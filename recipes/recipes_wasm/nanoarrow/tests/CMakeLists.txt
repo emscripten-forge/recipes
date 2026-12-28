@@ -2,7 +2,6 @@ cmake_minimum_required(VERSION 3.14)
 project(nanoarrow_tests C)
 
 find_package(lz4 REQUIRED CONFIG)
-find_package(zstd REQUIRED CONFIG)
 find_package(nanoarrow REQUIRED CONFIG)
 
 add_executable(test_nanoarrow test_nanoarrow.c)
