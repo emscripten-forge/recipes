@@ -1,5 +1,5 @@
 diff --git a/src/lib/OpenEXRCore/CMakeLists.txt b/src/lib/OpenEXRCore/CMakeLists.txt
-index b748cde..d2d1284 100644
+index 2ab27ee..0a57d99 100644
 --- a/src/lib/OpenEXRCore/CMakeLists.txt
 +++ b/src/lib/OpenEXRCore/CMakeLists.txt
 @@ -52,8 +52,6 @@ openexr_define_library(OpenEXRCore
@@ -12,26 +12,26 @@ index b748cde..d2d1284 100644
      internal_dwa_table.c
      internal_dwa_table_init.c
 diff --git a/src/lib/OpenEXRCore/compression.c b/src/lib/OpenEXRCore/compression.c
-index dc0c973..81a5273 100644
+index ed8ee47..8c2d616 100644
 --- a/src/lib/OpenEXRCore/compression.c
 +++ b/src/lib/OpenEXRCore/compression.c
-@@ -380,7 +380,7 @@ exr_compress_chunk (exr_encode_pipeline_t* encode)
-         case EXR_COMPRESSION_DWAB: rv = internal_exr_apply_dwab (encode); break;
+@@ -618,7 +618,7 @@ exr_compress_chunk (exr_encode_pipeline_t* encode)
          case EXR_COMPRESSION_HTJ2K32:
          case EXR_COMPRESSION_HTJ2K256:
+         case EXR_COMPRESSION_LJ2K:
 -            rv = internal_exr_apply_ht (encode); break;
 +            return EXR_ERR_INVALID_ARGUMENT;
+         case EXR_COMPRESSION_ZSTD: rv = internal_exr_apply_zstd (encode); break;
          case EXR_COMPRESSION_LAST_TYPE:
          default:
-             return ctxt->print_error (
-@@ -459,9 +459,7 @@ decompress_data (
-             break;
+@@ -699,9 +699,7 @@ decompress_data (
          case EXR_COMPRESSION_HTJ2K256:
          case EXR_COMPRESSION_HTJ2K32:
+         case EXR_COMPRESSION_LJ2K:
 -            rv = internal_exr_undo_ht (
 -                decode, packbufptr, packsz, unpackbufptr, unpacksz);
 -            break;
 +            return EXR_ERR_INVALID_ARGUMENT;
-         case EXR_COMPRESSION_LAST_TYPE:
-         default:
-             return ctxt->print_error (
+         case EXR_COMPRESSION_ZSTD:
+             rv = internal_exr_undo_zstd (
+                 decode, packbufptr, packsz, unpackbufptr, unpacksz);

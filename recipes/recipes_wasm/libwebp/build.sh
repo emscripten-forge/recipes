@@ -18,3 +18,18 @@ cmake .. -GNinja \
 
 ninja
 ninja install
+
+# Make pkg-config files relocatable.
+sed -i -e 's|^prefix=.*|prefix=${pcfiledir}/../..|' \
+  -e 's|^exec_prefix=.*|exec_prefix=${prefix}|' \
+  -e 's|^libdir=.*|libdir=${exec_prefix}/lib|' \
+  "${PREFIX}/lib/pkgconfig/"*.pc
+# Headers are installed under include/webp; expose include so webp/*.h resolves.
+sed -i -e 's|^includedir=.*|includedir=${prefix}/include|' \
+  "${PREFIX}/lib/pkgconfig/"*.pc
+
+# cmake invoked without the emscripten toolchain detects host pointer size;
+# fix the exported version check for 64-bit wasm.
+if [ "${HOST:-}" = "wasm64-unknown-emscripten" ]; then
+  sed -i 's/"4"/"8"/g' "${PREFIX}/share/WebP/cmake/WebPConfigVersion.cmake"
+fi
