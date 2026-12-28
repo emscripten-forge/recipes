@@ -1,0 +1,62 @@
+context:
+  name: Seqinfo
+  version: 1.4.0
+
+package:
+  name: bioconductor-${{ name | lower }}
+  version: ${{ version }}
+
+source:
+  url:
+  - https://www.bioconductor.org/packages/release/bioc/src/contrib/${{ name }}_${{ version }}.tar.gz
+  - https://www.bioconductor.org/packages/release/bioc/src/contrib/Archive/${{ name }}/${{ name }}_${{ version }}.tar.gz
+  sha256: b276931da4606107ae730e1ca5b4ad89a348d99c06e4d7a6a8af47f2c23e40df
+
+build:
+  number: 0
+  skip: ${{ r_base >= '4.6.0' }}
+  script: $R CMD INSTALL $R_ARGS .
+
+requirements:
+  build:
+  - cross-r-base ==${{ r_base }}
+  - bioconductor-biocgenerics
+  - bioconductor-iranges
+  - bioconductor-s4vectors
+  host:
+  - r-base ==${{ r_base }}
+  - bioconductor-biocgenerics
+  - bioconductor-iranges >=2.47.3
+  - bioconductor-s4vectors >=0.51.8
+  run:
+  - bioconductor-biocgenerics
+  - bioconductor-iranges >=2.47.3
+  - bioconductor-s4vectors >=0.51.8
+
+tests:
+- package_contents:
+    files:
+    - lib/R/library/${{ name }}/R/${{ name }}*
+- script:
+  - run_r_test test_${{ name }}.R
+  - generic-testing
+  files:
+    recipe:
+    - test_${{ name }}.R
+  requirements:
+    build:
+    - r-wasm-tester
+    - generic-testing
+
+about:
+  homepage: https://bioconductor.org/packages/${{ name }}
+  repository: https://github.com/Bioconductor/${{ name }}
+  license: Artistic-2.0
+  license_file:
+  - ${{ PREFIX }}/lib/R/share/licenses/Artistic-2.0
+  summary: A simple S4 class for storing basic information about a set of genomic sequences
+
+extra:
+  recipe-maintainers:
+  - DerThorsten
+  - IsabelParedes

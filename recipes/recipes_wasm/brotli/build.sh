@@ -16,3 +16,5 @@ cmake ${CMAKE_ARGS} -DCMAKE_INSTALL_PREFIX=$PREFIX \
       .
 
 ninja install
+
+cp ./brotli.wasm $PREFIX/bin/

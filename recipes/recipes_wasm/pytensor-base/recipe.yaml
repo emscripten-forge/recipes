@@ -1,0 +1,76 @@
+context:
+  name: pytensor-base
+  version: 3.3.4
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+- url: https://pypi.org/packages/source/p/pytensor/pytensor-${{ version }}.tar.gz
+  sha256: 6e091e0c3d0341c60ccaaf33b482f2b0e0ea0992b1ce11fa1ee5c781464b6222
+  patches:
+  - patches/0001-skip-c-code-loading-on-emscripten.patch
+  - patches/0003-avoid-setuptools-import-on-emscripten.patch
+  - patches/0005-disable-numba-disk-cache-on-emscripten.patch
+
+build:
+  number: 0
+  files:
+    exclude:
+    - '**/*.pyi'
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/tests/**'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - cross-python_${{ target_platform }}
+  - pip
+  - setuptools
+  - numpy
+  - versioneer
+  host:
+  - python-dev
+  - python
+  - numpy
+  - scipy
+  run:
+  - numpy
+  - scipy
+  - numba
+  - filelock
+  - etuples
+  - logical-unification
+  - minikanren
+  - cons
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_import_pytensor_base.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/pymc-devs/pytensor
+  license: BSD-3-Clause
+  license_file: LICENSE.txt
+  summary: Optimizing compiler for evaluating mathematical expressions on CPUs and GPUs
+  documentation: https://pytensor.readthedocs.io/en/latest/
+
+extra:
+  recipe-maintainers:
+  - mmesch
