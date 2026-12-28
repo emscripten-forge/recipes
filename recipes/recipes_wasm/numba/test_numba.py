@@ -191,6 +191,26 @@ def test_wasm_cache_source_stamp_ignores_unstable_mtime(tmp_path):
 
     # A real source change must still invalidate the compiled cache.
     source.write_text("value = 2\n")
+    os.utime(source, (stat.st_atime, stat.st_mtime + 60))
+    assert locator.get_source_stamp() != first_stamp
+
+
+def test_wasm_zip_cache_source_stamp_detects_same_stat_change(tmp_path):
+    from zipfile import ZipFile
+    from numba.core import caching
+
+    archive = tmp_path / "module.zip"
+    with ZipFile(archive, "w") as zf:
+        zf.writestr("module.py", "value = 1\n")
+    locator = caching.ZipCacheLocator.__new__(caching.ZipCacheLocator)
+    locator._zip_path = str(archive)
+    locator._internal_path = "module.py"
+    first_stamp = locator.get_source_stamp()
+    stat = archive.stat()
+    with ZipFile(archive, "w") as zf:
+        zf.writestr("module.py", "value = 2\n")
+    os.utime(archive, (stat.st_atime, stat.st_mtime))
+    assert archive.stat().st_size == stat.st_size
     assert locator.get_source_stamp() != first_stamp
 
 

@@ -1,0 +1,56 @@
+context:
+  version: 0.5.0
+
+package:
+  name: xeus-haskell-ghc-runtime
+  version: ${{ version }}
+
+source:
+  url: https://github.com/jupyter-xeus/xeus-haskell/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: d67f1be71b87990688baac47c41f010b4b7e98c38a38e2d9920451a13813e85c
+
+build:
+  number: 0
+  skip: ${{ target_platform != "emscripten-wasm32" }}
+
+requirements:
+  build:
+  - bash
+  - coreutils
+  - curl >=8.19,<9
+  - findutils
+  - jq
+  - make
+  - python >=3.11
+  - sed
+  - tar
+  - unzip
+  - zstd >=1.5,<2
+
+tests:
+- package_contents:
+    files:
+    - share/xeus-haskell/ghc/rootfs.tar.zst
+    - share/xeus-haskell/ghc/bsdtar.wasm
+    - share/xeus-haskell/ghc/dyld.mjs
+    - share/xeus-haskell/ghc/post-link.mjs
+    - share/xeus-haskell/ghc/prelude.mjs
+    - share/xeus-haskell/ghc/browser_wasi_shim.mjs
+    - share/xeus-haskell/ghc/browser_wasi_shim.mjs.map
+- script: |
+    tar --zstd -tf "$PREFIX/share/xeus-haskell/ghc/rootfs.tar.zst" > listing
+    grep -F 'libxeus-haskell-ghc.so' listing
+  requirements:
+    build:
+    - tar
+    - zstd
+
+about:
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: GHC Wasm 9.15.20260331 runtime and notebook bridge for xeus-haskell
+  homepage: https://github.com/jupyter-xeus/xeus-haskell
+
+extra:
+  recipe-maintainers:
+  - tani

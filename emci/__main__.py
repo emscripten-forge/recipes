@@ -101,10 +101,10 @@ def bump_recipes_versions(target_branch_name: str):
     from .bot.bump_recipes_versions import bump_recipe_versions
 
     # Branch switch happens inside bump_recipe_versions
-    if target_branch_name == "emscripten-6x":
-        recipe_dirs = [RECIPES_WASM_DIR]
-    else:
+    if target_branch_name == "emscripten-4x":
         recipe_dirs = [RECIPES_EMSCRIPTEN_DIR]
+    else:
+        recipe_dirs = [RECIPES_WASM_DIR]
 
     for recipe_dir in recipe_dirs:
         bump_recipe_versions(recipe_dir, target_branch_name)
@@ -114,7 +114,12 @@ def bump_recipes_versions(target_branch_name: str):
 def update_matplotlib_fontcache(target_branch_name: str):
     from .bot.update_matplotlib_fontcache import update_matplotlib_fontcache
 
-    update_matplotlib_fontcache(RECIPES_EMSCRIPTEN_DIR, target_branch_name)
+    recipe_dir = (
+        RECIPES_EMSCRIPTEN_DIR
+        if target_branch_name == "emscripten-4x"
+        else RECIPES_WASM_DIR
+    )
+    update_matplotlib_fontcache(recipe_dir, target_branch_name)
 
 
 @build_app.command("needs-playwright")

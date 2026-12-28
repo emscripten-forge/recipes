@@ -1,9 +1,9 @@
 context:
   name: symengine
-  version: 0.14.0
+  version: 0.16.0
 
 build:
-  number: 1
+  number: 0
 
 outputs:
   - staging:
@@ -19,12 +19,13 @@ outputs:
       - libboost-headers
       - libboost-static
     source:
-      sha256: 11c5f64e9eec998152437f288b8429ec001168277d55f3f5f1df78e3cf129707
+      sha256: 83a76f0acae37d24854b402699c62cc68135df822cf9bdeef3482a39546ba618
       url: https://github.com/symengine/symengine/releases/download/v${{ version }}/symengine-${{
         version }}.tar.gz
       patches:
-      - patches/shared.patch
-      - patches/namespace.patch
+      - patches/find-boost.patch
+      - patches/cppinterop-2.patch
+      - patches/wasm-expression.patch
 
   - package:
       name: ${{ name }}
@@ -62,6 +63,15 @@ outputs:
         files:
         - include/symengine/mp_class.h
         - lib/cmake/symengine/SymEngineConfig.cmake
+    - script: xeus-tester
+      files:
+        recipe:
+        - xeus_test_symengine.cpp
+      requirements:
+        build:
+        - xeus-tester
+        run:
+        - xeus-cpp
     - script: generic-testing
       requirements:
         build:
