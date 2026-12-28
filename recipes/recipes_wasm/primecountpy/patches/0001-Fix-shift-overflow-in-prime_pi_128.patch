@@ -1,0 +1,24 @@
+From: cxzhong <chenxin.zhong@outlook.com>
+Date: Tue, 12 May 2026 16:03:12 +0800
+Subject: [PATCH] Fix the 128-bit prime_pi conversion for Python object results
+
+Shifting the int64_t `ans.hi` by 64 bits is undefined behaviour in C;
+clang makes prime_pi_128(1000) return 1000 on wasm.
+
+Excerpt of the upstream commit
+https://github.com/dimpase/primecountpy/commit/e8cd31c53739476a94e89dbe4901228b3c036a9d
+---
+ src/primecountpy/primecount.pyx | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+--- a/src/primecountpy/primecount.pyx
++++ b/src/primecountpy/primecount.pyx
+@@ -68,7 +68,7 @@
+     sig_on()
+     ans = pcount.pi(s)
+     sig_off()
+-    return ans.lo | (ans.hi << 64)
++    return <object>ans.lo | (<object>ans.hi << 64)
+ 
+ cpdef int64_t nth_prime(int64_t n) except -1:
+     r"""
