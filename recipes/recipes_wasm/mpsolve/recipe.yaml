@@ -3,7 +3,7 @@ context:
   version: 3.2.3
 
 package:
-  name: ${{ name }}
+  name: ${{ name }}-static
   version: ${{ version }}
 
 source:
@@ -11,7 +11,7 @@ source:
   sha256: 1f2e239c698c783b63a5e6903e76316c0335a01d71c466a8551e8a3f790b3971
 
 build:
-  number: 1
+  number: 0
 
 requirements:
   build:
@@ -26,12 +26,22 @@ requirements:
   - autoconf-archive
   host:
   - gmp-static
+  run:
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
 
 tests:
 - package_contents:
     files:
     - lib/libmps.a
     - include/mps/mps.h
+# MPSolve's thread pool uses the pthread mutex/condvar/TLS API, which
+# emscripten provides as single-threaded stubs; nothing is compiled with
+# -pthread. With one core, mpsolve runs work items synchronously in
+# mps_thread_pool_assign() and never waits on a worker thread.
+- script: generic-testing --allow-pthread
+  requirements:
+    build:
+    - generic-testing
 
 about:
   homepage: https://numpi.dm.unipi.it/scientific-computing-libraries/mpsolve/

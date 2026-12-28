@@ -31,6 +31,20 @@ grep -q '^extern void \*profiler_stacktrace(int);$' "$SCCLIB_C"
 
 
 # Patch CMake dependency checks for Emscripten, use packaged static libraries， remove readline and quadmath.
+# fflas-ffpack's headers call openblas_set_num_threads() unless this macro is
+# defined; M2 links the Netlib CBLAS/BLAS archives, which have no OpenBLAS API.
+sed -i '/^add_subdirectory(c) /i add_compile_definitions(__FFLASFFPACK_OPENBLAS_NT_ALREADY_SET)' \
+  ../../Macaulay2/CMakeLists.txt
+grep -q '^add_compile_definitions(__FFLASFFPACK_OPENBLAS_NT_ALREADY_SET)$' \
+  ../../Macaulay2/CMakeLists.txt
+
+# Boost 1.92 in emscripten-forge has no stacktrace library, so header-only
+# stacktrace would use _Unwind_Backtrace, unavailable in the wasm runtime.
+# Disable stacktrace collection as the source already allows.
+sed -i 's/^#define BOOST_STACKTRACE_USE_ADDR2LINE.*/#define BOOST_STACKTRACE_USE_NOOP/' \
+  ../../Macaulay2/bin/main.cpp ../../Macaulay2/d/main.cpp
+grep -q '^#define BOOST_STACKTRACE_USE_NOOP$' ../../Macaulay2/bin/main.cpp
+
 sed -i '/CMP0167/d' \
   ../../cmake/check-libraries.cmake
 
@@ -61,6 +75,12 @@ sed -i \
 sed -i \
   "s|PUBLIC cocoa)|PUBLIC $PREFIX/lib/libcocoa.a)|" \
   ../../Macaulay2/e/CMakeLists.txt
+
+# libxml2-static contains unresolved zlib symbols; link the static zlib last so
+# it appears after libxml2 in the M2-engine interface.
+echo "target_link_libraries(M2-engine PUBLIC \"$PREFIX/lib/libz.a\")" \
+  >> ../../Macaulay2/e/CMakeLists.txt
+grep -q 'lib/libz.a' ../../Macaulay2/e/CMakeLists.txt
 
 sed -i '/quadmath/d' \
   ../../Macaulay2/d/CMakeLists.txt
@@ -292,8 +312,11 @@ sed -i '/^  void\*\* TS_Get_LocalArray()/,/^  int getAllowableThreads()/c\
   int getAllowableThreads()' \
   ../../Macaulay2/system/supervisor.cpp
 
-# Remove openblas dynamic library to ensure static linking.
-rm -f "$PREFIX"/lib/libopenblas.so*
+# fflas-ffpack.pc records -lopenblas from its build environment; use the
+# static Netlib BLAS/CBLAS instead so M2-binary stays a self-contained wasm
+# module.
+sed -i 's/-lopenblas/-lcblas -lblas/' "$PREFIX/lib/pkgconfig/fflas-ffpack.pc"
+grep -Fq -- '-lcblas -lblas' "$PREFIX/lib/pkgconfig/fflas-ffpack.pc"
 
 # Bypass cmake checking system again.
 sed -i '/find_program(LDD ldd)/,/^endif()$/c\
@@ -360,18 +383,36 @@ EOF
 
 chmod +x "$FAKE_BIN/dreadnaut"
 
+# wasm64 pointers double the in-memory size of M2's data structures, and
+# with the GC disabled below, help database creation for Macaulay2Doc and
+# LocalRings peaks at ~4.8 GB RSS on wasm64 (2.9 GB on wasm32). Raise the
+# wasm64 heap limit above the 4 GB in the patch.
+M2_MAXIMUM_MEMORY_FLAG=4GB
+if [[ "${target_platform}" == "emscripten-wasm64" ]]; then
+  M2_MAXIMUM_MEMORY_FLAG=8GB
+  sed -i 's/"-sMAXIMUM_MEMORY=4gb"/"-sMAXIMUM_MEMORY=8gb"/' \
+    ../../Macaulay2/bin/CMakeLists.txt
+  grep -q -- '-sMAXIMUM_MEMORY=8gb' ../../Macaulay2/bin/CMakeLists.txt
+fi
+
+# Factory's gftables come from singular-data in the host env; FindFactory
+# only finds them when told where, and build-libraries then copies them into
+# usr-dist/common/share/Macaulay2/Core/factory for M2-core.
 emcmake cmake \
+      ${CMAKE_ARGS} \
       -S ../.. \
       -B . \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_PREFIX_PATH="$PREFIX" \
       -DCMAKE_FIND_ROOT_PATH="$PREFIX" \
-      -DBLA_VENDOR=OpenBLAS \
-      -DBLAS_LIBRARIES="$PREFIX/lib/libopenblas.a" \
-      -DLAPACK_LIBRARIES="$PREFIX/lib/libopenblas.a" \
+      -DGFTABLESDIR="$PREFIX/share/factory" \
+      -DBLA_VENDOR=Generic \
+      -DBLAS_LIBRARIES="$PREFIX/lib/libcblas.a;$PREFIX/lib/libblas.a" \
+      -DLAPACK_LIBRARIES="$PREFIX/lib/liblapack.a;$PREFIX/lib/libcblas.a;$PREFIX/lib/libblas.a;$PREFIX/lib/libflang_rt.runtime.a" \
       -DBoost_NO_BOOST_CMAKE=ON \
       -DWITH_OMP=OFF \
-      -DCMAKE_EXE_LINKER_FLAGS="-s ALLOW_MEMORY_GROWTH=1 -s TOTAL_STACK=32MB -s INITIAL_MEMORY=2GB -s MAXIMUM_MEMORY=4GB -s FORCE_FILESYSTEM=1" \
+      -DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=ON \
+      -DCMAKE_EXE_LINKER_FLAGS="-s ALLOW_MEMORY_GROWTH=1 -s TOTAL_STACK=32MB -s INITIAL_MEMORY=2GB -s MAXIMUM_MEMORY=$M2_MAXIMUM_MEMORY_FLAG -s FORCE_FILESYSTEM=1" \
       -DM2_EMSCRIPTEN_RUNTIME_BUNDLE=OFF \
       -DWITH_PYTHON=OFF \
       -DCMAKE_DISABLE_FIND_PACKAGE_LATEX=ON \
@@ -677,7 +718,7 @@ fi
 mkdir -p "$PWD/usr-dist/common/bin"
 touch "$PWD/usr-dist/common/bin/M2"
 
-mkdir -p "${PREFIX}/bin/macaulay2-vanilla"
+mkdir -p "${PREFIX}/bin/macaulay2"
 
 EMSCRIPTEN_DIR="$(dirname "$(readlink -f "$(command -v emcc)")")"
 python3 "${EMSCRIPTEN_DIR}/tools/file_packager.py" \
@@ -687,6 +728,7 @@ python3 "${EMSCRIPTEN_DIR}/tools/file_packager.py" \
 
 # Reconfigure the same CMake cache and rebuild M2-binary.
 emcmake cmake \
+  ${CMAKE_ARGS} \
   -S ../.. \
   -B . \
   -DM2_EMSCRIPTEN_RUNTIME_BUNDLE=ON
@@ -703,8 +745,8 @@ cp "$M2_BINARY_DIR/M2-binary.js" \
 cp "$M2_BINARY_DIR/M2-binary.wasm" \
   "${PREFIX}/bin/M2-binary.wasm"
 
-cp -a "$SRC_DIR"/web/* "$PREFIX/bin/macaulay2-vanilla/"
-cp "${PREFIX}/bin/M2-binary.js" "${PREFIX}/bin/macaulay2-vanilla/M2-binary.js"
-cp "${PREFIX}/bin/M2-binary.wasm" "${PREFIX}/bin/macaulay2-vanilla/M2-binary.wasm"
-cp "${PREFIX}/bin/M2.data" "${PREFIX}/bin/macaulay2-vanilla/M2.data"
-cp "${PREFIX}/bin/M2.data.js" "${PREFIX}/bin/macaulay2-vanilla/M2.data.js"
+cp -a "$SRC_DIR"/web/* "$PREFIX/bin/macaulay2/"
+cp "${PREFIX}/bin/M2-binary.js" "${PREFIX}/bin/macaulay2/M2-binary.js"
+cp "${PREFIX}/bin/M2-binary.wasm" "${PREFIX}/bin/macaulay2/M2-binary.wasm"
+cp "${PREFIX}/bin/M2.data" "${PREFIX}/bin/macaulay2/M2.data"
+cp "${PREFIX}/bin/M2.data.js" "${PREFIX}/bin/macaulay2/M2.data.js"
