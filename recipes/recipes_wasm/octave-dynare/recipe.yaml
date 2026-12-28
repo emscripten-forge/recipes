@@ -1,0 +1,74 @@
+context:
+  version: "7.2"
+
+package:
+  name: octave-dynare
+  version: ${{ version }}
+
+source:
+  url: https://www.dynare.org/release/source/dynare-${{ version }}.tar.xz
+  sha256: 88204354739547117b315e8fa3f8780a7570c576efd12f6a292f2a2468bb7a3c
+  patches:
+  - patches/0001-Call-preprocessor-in-process.patch
+  - patches/0002-Handle-missing-system.patch
+  - patches/0003-Fix-kronecker-fallbacks.patch
+  - patches/0004-Show-graphs.patch
+  - patches/0005-Fix-Fortran-MEX.patch
+  - patches/0006-Refresh-load-path.patch
+  - patches/0007-Skip-unit-test-path.patch
+
+build:
+  number: 2
+
+requirements:
+  build:
+  - ${{ compiler('cxx') }}
+  - ${{ compiler('fortran') }}
+  - bison
+  - flex
+  host:
+  - octave
+  - libboost-headers
+  - libblas-static
+  - liblapack-static
+  - libflang-rt-static
+  run:
+  - octave-statistics
+  - octave-datatypes
+
+tests:
+- package_contents:
+    files:
+    - lib/dynare/mex/octave/dynare_preprocessor.oct
+    - lib/dynare/matlab/dynare.m
+    - lib/dynare/matlab/dynare_version.m
+- script:
+  - node "$PREFIX/bin/octave-cli" ./test_preprocessor.m
+  - generic-testing
+  files:
+    recipe:
+    - test_preprocessor.m
+    - collard_2001_theoretical_moments.mod
+  requirements:
+    build:
+    - nodejs
+    - generic-testing
+- script:
+  - node "$PREFIX/bin/octave-cli" ./test_dynare.m
+  files:
+    recipe:
+    - test_dynare.m
+    - collard_2001_theoretical_moments.mod
+  requirements:
+    build:
+    - nodejs
+
+about:
+  homepage: https://www.dynare.org
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: Dynare for GNU Octave
+
+extra:
+  recipe-maintainers:
+  - arjxn-py
