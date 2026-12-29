@@ -11,7 +11,7 @@ source:
   sha256: 8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
 
 build:
-  number: 0
+  number: 1
   script: build.sh
 
 requirements:
@@ -20,8 +20,23 @@ requirements:
   - ${{ compiler('cxx') }}
   - make
   - pkg-config
-  host: []
-  run: []
+  - sed
+  host:
+  - libaom-static
+  - x264-static
+  - libvpx-static
+  - libwebp-static
+  - libopus-static
+  - libvorbis-static
+  - libogg-static
+  run:
+  - ${{ pin_compatible('libaom-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('x264-static', lower_bound='x', upper_bound='x') }}
+  - ${{ pin_compatible('libvpx-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('libwebp-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('libopus-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('libvorbis-static', lower_bound='x.x', upper_bound='x.x') }}
+  - ${{ pin_compatible('libogg-static', lower_bound='x.x', upper_bound='x.x') }}
 
 tests:
 - package_contents:
@@ -42,6 +57,10 @@ tests:
     - libavfilter/avfilter.h
 - script:
   - build_tests.sh
+  files:
+    recipe:
+    - build_tests.sh
+    - tests/
   requirements:
     build:
     - ${{ compiler('c') }}
@@ -49,10 +68,6 @@ tests:
     - cmake
     - ninja
     - nodejs
-  files:
-    recipe:
-    - build_tests.sh
-    - tests/
 
 - script: generic-testing
   requirements:

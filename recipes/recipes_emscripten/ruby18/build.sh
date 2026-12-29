@@ -56,7 +56,7 @@ EOF
 
 emconfigure ./configure \
     --cache-file=config.cache \
-    --host=wasm32-unknown-emscripten \
+    --host="${HOST}" \
     --build="$(./config.guess)" \
     --prefix="${PREFIX}" \
     --disable-pthread \

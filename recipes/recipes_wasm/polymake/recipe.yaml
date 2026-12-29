@@ -1,0 +1,137 @@
+context:
+  name: polymake
+  version: "4.15"
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  # The "minimal" tarball omits the vendored copies of cddlib, lrslib, nauty and
+  # libnormaliz, which this recipe takes from the channel instead.  It still
+  # carries the sources polymake has no external package for (permlib, TOSimplex,
+  # Miniball), so nothing is lost.
+  - url: https://polymake.org/lib/exe/fetch.php/download/polymake-${{ version }}-minimal.tar.bz2
+    sha256: 30e0a8f89013cf7a9a44ed90db2f69c49bf181050664c7e6bdb861c610b1bdb9
+    patches:
+      - 0001-configure-run-test-programs-through-a-runner.patch
+      - 0002-archive-shared-modules-instead-of-linking.patch
+      - 0003-no-dynamic-loading-of-application-modules.patch
+      - 0004-no-runtime-cxx-code-generation.patch
+      - 0005-callable-main-for-static-wasm-build.patch
+      - 0006-skip-gold-linker-probe-when-cross-compiling.patch
+      - 0007-bootstrap-static-perl-extensions.patch
+      - 0008-accept-static-libraries-for-bundled-extensions.patch
+      - 0009-optional-no-reconfigure-for-package-builds.patch
+      - 0010-defer-rational-function-compound-assignment.patch
+      - 0011-singular-without-dladdr-for-static-wasm.patch
+      - 0012-two-argument-ext_gcd-overload.patch
+      - 0013-const-copy-assignment-for-sparse-matrix-line.patch
+      - 0014-symbol-lister-configurable-for-cross-builds.patch
+      - 0015-defer-client-registration-until-perl-is-up.patch
+      - 0016-upgrade-scalar-before-marking-bareword.patch
+      - 0017-decode-cpperl-files-without-cpan-json.patch
+      - 0018-define-operator-less-for-Vector-for-libcxx.patch
+  - git: https://github.com/wangyenshu/polymake-web-assets.git
+    target_directory: web
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - make
+    - ninja
+    - pkg-config
+    # Drives configure.pl, ExtUtils::xsubpp and the ninja target generator on the
+    # build machine.  polymake's configure refuses to run under perl >= 5.44, and
+    # the emscripten perl (5.44, and a wasm binary besides) cannot run here at all.
+    - perl >=5.16,<5.42
+    # runs the configuration test programs emcc produces
+    - nodejs
+    - python
+  host:
+    - libperl-static
+    - gmp-static
+    - mpfr-static
+    - libboost-headers
+    - libflint-static
+    - bliss-static
+    - cddlib-static
+    - lrslib-static
+    - normaliz-static
+    - cocoalib-static
+    - nauty-static
+    - ppl-static
+    - libsingular-static
+    # Singular's LIB tree (share/singular) is packed into the WASM filesystem image.
+    - singular-data
+    # SCIP's SoPlex LP interface is compiled into libscip.a, so soplex and zlib have to
+    # be linked alongside it.
+    - scip-static
+    - soplex-static
+    - zlib-static
+    - ntl-static
+    - mathicgb
+    - mathic-static
+    - memtailor-static
+    - libeantic-static
+  run:
+    - ${{ pin_compatible('libperl-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('mpfr-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('libflint-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('bliss-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('cddlib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('lrslib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('normaliz-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('cocoalib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('nauty-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('ppl-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libsingular-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('scip-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('soplex-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('ntl-static', lower_bound='x.x', upper_bound='x.x') }}
+    - mathicgb
+    - ${{ pin_compatible('mathic-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('memtailor-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libeantic-static', lower_bound='x.x', upper_bound='x.x') }}
+
+
+tests:
+  - package_contents:
+      files:
+        - bin/polymake-wasm/polymake.js
+        - bin/polymake-wasm/polymake.wasm
+        - bin/polymake-wasm/polymake.data
+        - bin/polymake-wasm/polymake.data.js
+        - lib/libpolymake.a
+        - lib/libpolymake-core.a
+        - include/polymake/Main.h
+        - include/polymake/Polynomial.h
+        - share/polymake/perllib/Polymake.pm
+  - script: node test_polymake.js $PREFIX/bin/polymake-wasm
+    requirements:
+      build:
+        - nodejs
+    files:
+      recipe:
+        - test_polymake.js
+  - script: generic-testing
+    requirements:
+      build:
+        - generic-testing
+
+about:
+  homepage: https://polymake.org/
+  license: GPL-2.0-or-later
+  license_file: COPYING
+  summary: Software for research in polyhedral geometry
+
+extra:
+  recipe-maintainers:
+    - wangyenshu

@@ -1,0 +1,50 @@
+context:
+  name: libcadabra2
+  version: 2.6.1
+
+package:
+  name: ${{ name }}-static
+  version: ${{ version }}
+
+source:
+  url: https://github.com/kpeeters/cadabra2/archive/refs/tags/${{ version }}.tar.gz
+  sha256: 595c118319f41af038c67b2c6e0a4ab0c383c14e12db23a4bd6dd0dbd40b1b7d
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler("c") }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - make
+  - python
+  - cross-python_${{ target_platform }}
+  host:
+  - python-dev
+  - python
+  - gmp-static
+  - libboost-headers
+  run:
+  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+
+tests:
+- package_contents:
+    files:
+    - lib/libcadabra2++_static.a
+    - include/cadabra2++/include/cadabra2++.hh
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://cadabra.science/
+  license: GPL-3.0-only
+  license_file: LICENSE
+  summary: A field-theory motivated approach to computer algebra (C++ library).
+
+extra:
+  recipe-maintainers:
+  - wangyenshu

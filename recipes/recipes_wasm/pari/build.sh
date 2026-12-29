@@ -8,6 +8,7 @@ export CXXFLAGS="${CXXFLAGS:-} -std=c++11"
 emconfigure ./Configure \
     --host=${HOST} \
     --prefix="${PREFIX}" \
+    --disable-mmap \
     --with-gmp="${PREFIX}" \
     --with-readline-lib="${PREFIX}/lib/libreadline.a" \
     --with-readline-include="${PREFIX}/include/readline" \

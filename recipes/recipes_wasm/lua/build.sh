@@ -1,7 +1,7 @@
+export EMCC_CFLAGS="${EMCC_CFLAGS} -Oz"
+
 mkdir build
 cd build
-
-
 
 # Configure step
 cmake ${CMAKE_ARGS} ..             \
