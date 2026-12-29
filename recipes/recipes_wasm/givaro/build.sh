@@ -5,7 +5,7 @@ CPPFLAGS="-I${PREFIX}/include" \
 LDFLAGS="-L${PREFIX}/lib" \
 CXXFLAGS="-std=c++11" \
 emconfigure ./configure \
-    --host=wasm32-unknown-emscripten \
+    --host="${HOST}" \
     --with-gmp="${PREFIX}" \
     --without-archnative \
     --disable-shared \

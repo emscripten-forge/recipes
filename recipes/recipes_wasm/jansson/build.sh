@@ -8,7 +8,7 @@ export CFLAGS="-Wno-implicit-function-declaration"
 
 emconfigure ./configure \
     --build=i686-pc-linux-gnu \
-    --host=wasm32-unknown-emscripten \
+    --host="${HOST}" \
     --disable-shared \
     --enable-static \
     --prefix="${PREFIX}"

@@ -30,7 +30,7 @@ BUILD_ARCH="${BUILD:-$(${CC_FOR_BUILD:-gcc} -dumpmachine 2>/dev/null \
 sed -i.bak '/INSTALL_TARGET=/s/flatinstall/install/' src/configure
 
 emconfigure ./configure \
-  --host=wasm32-unknown-emscripten \
+  --host="${HOST}" \
   --build="${BUILD_ARCH}" \
   --with-cross-config="${SRC_DIR}/src/util/wasm32-unknown-emscripten.cross_config" \
   --prefix="${PREFIX}" \

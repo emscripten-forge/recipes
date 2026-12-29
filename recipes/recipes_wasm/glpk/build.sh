@@ -1,6 +1,6 @@
 #!/bin/bash
 
-CFLAGS="-fPIC" emconfigure ./configure  --prefix=$PREFIX --host wasm32-unknown-emscripten
+CFLAGS="-fPIC" emconfigure ./configure  --prefix=$PREFIX --host="${HOST}"
 emmake make -j ${CPU_COUNT:-3} install
 
 
