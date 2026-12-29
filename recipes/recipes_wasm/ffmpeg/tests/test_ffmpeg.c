@@ -59,6 +59,30 @@ int main(void) {
         printf("INFO: H.264 encoder not available (expected without libx264)\n");
     }
 
+    // === Test 3b: libaom AV1 encoder ===
+    codec = avcodec_find_encoder_by_name("libaom-av1");
+    if (codec) {
+        printf("PASS: Found libaom-av1 encoder: %s\n", codec->name);
+    } else {
+        printf("FAIL: Could not find libaom-av1 encoder\n");
+        failures++;
+    }
+
+    // === Test 3c: additional encoders ===
+    static const char *required_encoders[] = {
+        "libx264", "libvpx-vp9", "libwebp", "libwebp_anim",
+        "libopus", "libvorbis",
+    };
+    for (size_t i = 0; i < sizeof(required_encoders) / sizeof(required_encoders[0]); i++) {
+        codec = avcodec_find_encoder_by_name(required_encoders[i]);
+        if (codec) {
+            printf("PASS: Found encoder: %s\n", codec->name);
+        } else {
+            printf("FAIL: Could not find encoder: %s\n", required_encoders[i]);
+            failures++;
+        }
+    }
+
     // === Test 4: AVFormat — muxer/demuxer iteration ===
     void *opaque = NULL;
     const AVOutputFormat *ofmt;
