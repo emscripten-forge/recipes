@@ -10,7 +10,7 @@ emconfigure ./configure \
     --with-mpfr=$PREFIX \
     --disable-dependency-tracking \
     --disable-shared \
-    --host=wasm32-unknown-emscripten \
+    --host="${HOST}" \
     --disable-assembly \
     --disable-pthread
 

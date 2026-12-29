@@ -7,7 +7,7 @@ CPPFLAGS="-I${PREFIX}/include" \
 LDFLAGS="-L${PREFIX}/lib" \
 CXXFLAGS="-std=gnu++17" \
 emconfigure ./configure \
-    --host=wasm32-unknown-emscripten \
+    --host="${HOST}" \
     --with-gtest=no \
     --disable-shared \
     --enable-static \

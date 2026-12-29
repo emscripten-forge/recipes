@@ -3,7 +3,7 @@ context:
   version: "4.15"
 
 package:
-  name: ${{ name }}
+  name: ${{ name }}-static
   version: ${{ version }}
 
 source:
@@ -31,11 +31,12 @@ source:
       - 0015-defer-client-registration-until-perl-is-up.patch
       - 0016-upgrade-scalar-before-marking-bareword.patch
       - 0017-decode-cpperl-files-without-cpan-json.patch
+      - 0018-define-operator-less-for-Vector-for-libcxx.patch
   - git: https://github.com/wangyenshu/polymake-web-assets.git
     target_directory: web
 
 build:
-  number: 1
+  number: 0
   script: build.sh
 
 requirements:
@@ -53,35 +54,52 @@ requirements:
     - nodejs
     - python
   host:
-    - perl >=5.44
-    - gmp
-    - mpfr
-    - boost-cpp
-    - libflint
-    - bliss
+    - libperl-static
+    - gmp-static
+    - mpfr-static
+    - libboost-headers
+    - libflint-static
+    - bliss-static
     - cddlib-static
-    - lrslib
-    - normaliz
-    - cocoalib
-    - nauty
-    - ppl
-    - singular
+    - lrslib-static
+    - normaliz-static
+    - cocoalib-static
+    - nauty-static
+    - ppl-static
+    - libsingular-static
+    # Singular's LIB tree (share/singular) is packed into the WASM filesystem image.
+    - singular-data
     # SCIP's SoPlex LP interface is compiled into libscip.a, so soplex and zlib have to
-    # be linked alongside it.  The scip packages in this channel were built against
-    # soplex 8.0.x, whose header declares `SOPLEX_THREADLOCAL extern const Real
-    # infinity`; 8.1.0 changed it to a file-scope `static const Real infinity`, so
-    # linking scip against 8.1.0 fails with an undefined `soplex::infinity`.
-    - scip
-    - soplex <8.1
-    - zlib
-    - ntl
+    # be linked alongside it.
+    - scip-static
+    - soplex-static
+    - zlib-static
+    - ntl-static
     - mathicgb
     - mathic-static
     - memtailor-static
-    - libeantic
+    - libeantic-static
   run:
+    - ${{ pin_compatible('libperl-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('mpfr-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('libflint-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('bliss-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('cddlib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('lrslib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('normaliz-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('cocoalib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('nauty-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('ppl-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libsingular-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('scip-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('soplex-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('ntl-static', lower_bound='x.x', upper_bound='x.x') }}
+    - mathicgb
     - ${{ pin_compatible('mathic-static', lower_bound='x.x', upper_bound='x.x') }}
     - ${{ pin_compatible('memtailor-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_compatible('libeantic-static', lower_bound='x.x', upper_bound='x.x') }}
 
 
 tests:
@@ -96,6 +114,17 @@ tests:
         - include/polymake/Main.h
         - include/polymake/Polynomial.h
         - share/polymake/perllib/Polymake.pm
+  - script: node test_polymake.js $PREFIX/bin/polymake-wasm
+    requirements:
+      build:
+        - nodejs
+    files:
+      recipe:
+        - test_polymake.js
+  - script: generic-testing
+    requirements:
+      build:
+        - generic-testing
 
 about:
   homepage: https://polymake.org/

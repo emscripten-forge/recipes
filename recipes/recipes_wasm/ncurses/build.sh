@@ -56,3 +56,7 @@ make install
 
 # Install .wasm files as well
 cp ./progs/*.wasm ${PREFIX}/bin
+
+# Remove symlink - https://github.com/emscripten-forge/recipes/pull/5789#issuecomment-7769670361
+# This can be restored when empack symlink support has landed
+rm -f ${PREFIX}/lib/terminfo
