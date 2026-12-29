@@ -16,6 +16,7 @@ emcmake cmake ${CMAKE_ARGS} .. \
     -DBUILD_SHARED_LIBS=OFF \
     -DBUILD_TESTS=OFF \
     -DREGEX_BACKEND=pcre2 \
+    -DUSE_AUTH_NTLM=OFF \
     -DUSE_HTTPS=OFF \
     -DUSE_NSEC=OFF \
     -DUSE_THREADS=OFF \
