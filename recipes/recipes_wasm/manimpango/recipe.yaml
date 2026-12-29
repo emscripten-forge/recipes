@@ -1,0 +1,87 @@
+context:
+  name: manimpango
+  version: 0.7.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  sha256: 4b2ef45b37a091ebc6775bcc660a91221f4cbd2c5361c5e872ddeb213a5c88bb
+
+build:
+  number: 0
+  script: build.sh
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/tests/**'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - ${{ compiler('c') }}
+  - cross-python_${{ target_platform }}
+  - cython >=3.0.2,<3.1
+  - pkg-config
+  - python
+  - pip
+  - setuptools
+  host:
+  - python-dev
+  - libpango-static
+  - libcairo-static
+  - libfontconfig-static
+  - harfbuzz-static
+  - freetype-static
+  - fribidi-static
+  - libglib-static
+  - libffi-static
+  - libexpat-static
+  - libpng-static
+  - libpixman-static
+  - libzlib-static
+  run:
+  - python
+
+tests:
+- script:
+  # pytester only ships test_*.py, so the test font is embedded in a
+  # generated module here
+  - python make_test_fontdata.py
+  - pytester
+  files:
+    recipe:
+    - test_manimpango.py
+    - make_test_fontdata.py
+    source:
+    - tests/fonts/BungeeOutline-Regular.ttf
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://manimpango.manim.community/
+  repository: https://github.com/ManimCommunity/ManimPango
+  documentation: https://manimpango.manim.community/
+  license: MIT
+  license_file: LICENSE
+  summary: Bindings for Pango for using with Manim.
+  description: |
+    ManimPango provides Python bindings for Pango (through pangocairo) and is
+    the text renderer used by Manim. It turns text strings into SVG paths.
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
