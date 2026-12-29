@@ -1,0 +1,22 @@
+--- a/manim/scene/scene.py
++++ b/manim/scene/scene.py
+@@ -12,6 +12,7 @@
+ import inspect
+ import platform
+ import random
++import sys
+ import threading
+ import time
+ from dataclasses import dataclass
+@@ -36,6 +37,11 @@
+ from tqdm import tqdm
+ from manim._optional import optional
+ 
++# Emscripten builds cannot start threads; stop tqdm from trying to create
++# its monitor thread (which warns on every render).
++if sys.platform == "emscripten":
++    tqdm.monitor_interval = 0
++
+ _events = optional("watchdog.events")
+ DirModifiedEvent = _events.DirModifiedEvent
+ FileModifiedEvent = _events.FileModifiedEvent

@@ -1,0 +1,81 @@
+context:
+  name: manim
+  version: 0.22.1
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/m/manim/manim-${{ version }}.tar.gz
+  sha256: 3245bb52f4dfaa6e74e91a765e38fcaeea7f3923fdef056c6424e173d30dfbc8
+  patches:
+  - patches/0001-optional-native-dependencies.patch
+  - patches/0002-video-encoding-for-wasm.patch
+  - patches/0003-silence-tqdm-monitor-thread-warning.patch
+
+build:
+  number: 0
+  script: ${{ PYTHON }} -m pip install . --no-build-isolation ${{ PIP_ARGS }}
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+    - '**/test_*.py'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - python
+  - cross-python_${{ target_platform }}
+  - pip
+  - uv-build >=0.12.1,<0.13
+  host:
+  - python-dev
+  run:
+  - python
+  - numpy >=2.1
+  - scipy >=1.15
+  - pillow >=11.0
+  - pycairo >=1.14,<2.0
+  - mapbox-earcut
+  - av >=15.0
+  - networkx >=2.6
+  - click >=8.0
+  - cloup >=2.0.0
+  - rich >=12.0.0
+  - pygments >=2.17
+  - beautifulsoup4 >=4.12
+  - decorator >=5.1.0
+  - isosurfaces >=0.1.1
+  - svgelements >=1.9.0
+  - srt >=3.0.0
+  - tqdm >=4.21.0
+  - typing_extensions >=4.12.0
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_manim.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://www.manim.community/
+  repository: https://github.com/ManimCommunity/manim
+  documentation: https://docs.manim.community/
+  license: MIT
+  license_file:
+  - LICENSE
+  - LICENSE.community
+  summary: Animation engine for explanatory math videos
