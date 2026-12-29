@@ -77,7 +77,7 @@ Other multi-value keys in `variant.yaml` follow the same pattern, such as `wasm_
 
 ## Compilers
 
-The `variant.yaml` file sets the emscripten and flang compiler versions used by recipes:
+The `variant.yaml` file sets the emscripten, flang and zig compiler versions used by recipes:
 
 ```yaml
 c_compiler_version:
@@ -94,6 +94,12 @@ fortran_compiler_version:
 - if: emscripten
   then:
   - 23.1
+
+zig_compiler:
+- zig
+
+zig_compiler_version:
+- '0.17'
 ```
 
 See the full entries in [`variant.yaml`](https://github.com/emscripten-forge/recipes/blob/emscripten-6x/variant.yaml).
