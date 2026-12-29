@@ -1,0 +1,181 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>python-webgpu</title>
+<!-- Syntax highlighting. Without network access the page falls back to a plain text area. -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css" integrity="sha384-eZTPTN0EvJdn23s24UDYJmUM2T7C2ZFa3qFLypeBruJv8mZeTusKUAO/j5zPAQ6l" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" integrity="sha384-Xy+2exU6lBoT4OpUOtnQb+cUpn+nlJQEHvRobWVtwz6wIsw4oNoO7xyd/l8rYgMy" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js" integrity="sha384-LjCI3E8qhhxXZvu7+FCvqx9eZYSowFvuJ7z54KsgI/BDPGKEuysqCg/vYiKHvC4Y" crossorigin="anonymous"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+    font: 14px system-ui; background: #1e1e1e; color: #ddd; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; }
+  button { font: inherit; padding: 4px 12px; background: #333; color: #ddd; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
+  button:hover:enabled { background: #3a6ea5; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  #run:enabled { background: #2e7d46; border-color: #3fa35d; }
+  main { display: grid; min-height: 0; padding: 0 8px 8px;
+    grid-template-columns: minmax(0, var(--editor, 42%)) 8px minmax(0, 1fr); }
+  #view { display: grid; min-height: 0; grid-template-rows: minmax(0, 1fr) 8px var(--output, 25%); }
+  .editor-hidden main { grid-template-columns: 0 0 minmax(0, 1fr); }
+  .editor-hidden #edit, .editor-hidden #split-x { visibility: hidden; }
+  #edit { min-width: 0; min-height: 0; border: 1px solid #444; }
+  .CodeMirror, textarea { width: 100%; height: 100%; font: 13px/1.45 ui-monospace, monospace; }
+  [role=separator] { touch-action: none; background: linear-gradient(#555, #555) center / 2px 2px no-repeat; }
+  [role=separator]:hover, [role=separator]:focus-visible { background-color: #3a6ea5; outline: none; }
+  #split-x { cursor: col-resize; background-size: 2px 32px; }
+  #split-y { cursor: row-resize; background-size: 32px 2px; }
+  canvas { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: #000; }
+  textarea, pre { margin: 0; background: #111; color: #ddd; border: 1px solid #444; padding: 8px; }
+  textarea { border: 0; resize: none; white-space: pre; tab-size: 4; }
+  pre { min-height: 0; overflow: auto; white-space: pre-wrap; font: 13px/1.4 ui-monospace, monospace; }
+</style>
+<nav>
+  <button id="run" disabled title="Ctrl+Enter">Run</button>
+  <button id="stop" disabled>Stop</button>
+  <button id="reset" title="Back to the script of the site">Reset code</button>
+  <button id="toggle" title="Ctrl+B">Show / hide code</button>
+  <button id="full" title="Double-click the animation; Esc to leave">Fullscreen</button>
+  <span id="state" role="status">Loading...</span>
+</nav>
+<main>
+  <div id="edit"><textarea id="code" spellcheck="false" aria-label="Python code"></textarea></div>
+  <div id="split-x" role="separator" aria-orientation="vertical" aria-label="Resize code" tabindex="0"></div>
+  <div id="view">
+    <canvas id="canvas" width="640" height="480"></canvas>
+    <div id="split-y" role="separator" aria-orientation="horizontal" aria-label="Resize output" tabindex="0"></div>
+    <pre id="output" aria-label="Output"></pre>
+  </div>
+</main>
+<script src="python-webgpu.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const run = $("run"), stop = $("stop"), state = $("state"), output = $("output");
+let python, original = "", stopped = false;
+
+const editor = window.CodeMirror?.fromTextArea($("code"), {
+  mode: "python", theme: "material-darker", lineNumbers: true, indentUnit: 4, matchBrackets: true,
+  extraKeys: { Tab: (cm) => cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ") },
+});
+const getCode = () => editor ? editor.getValue() : $("code").value;
+const setCode = (text) => editor ? editor.setValue(text) : ($("code").value = text);
+
+const show = (log) => (text) => {
+  log(text);
+  output.append(text.replace(/\x1b\[[0-9;]*m|\x1b\]8;[^\x1b]*\x1b\\/g, "") + "\n");  // no terminal here
+  output.scrollTop = output.scrollHeight;
+};
+
+async function runCode() {
+  if (run.disabled) return;
+  run.disabled = true;
+  stop.disabled = false;
+  stopped = false;
+  delete document.body.dataset.status;
+  output.textContent = "";
+  state.textContent = "Running...";
+  localStorage.setItem("code", getCode());
+  let status = "error";
+  try {
+    python.FS.writeFile("/main.py", getCode());
+    if (await python._run_main() === 0) status = "ok";
+    state.textContent = stopped ? "Stopped" : status === "ok" ? "Done" : "Failed, see the output";
+    run.disabled = false;
+  } catch (error) {
+    // The interpreter itself crashed: only a reload brings it back.
+    console.error(error);
+    output.append(String(error));
+    state.textContent = "Crashed, reload the page";
+  }
+  stop.disabled = true;
+  document.body.dataset.status = status;
+}
+
+run.onclick = runCode;
+stop.onclick = () => { stopped = python.stopRequested = true; };
+$("reset").onclick = () => { setCode(original); localStorage.removeItem("code"); };
+const toggleEditor = () => {
+  document.body.classList.toggle("editor-hidden");
+  editor?.refresh();
+};
+$("toggle").onclick = toggleEditor;
+const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $("canvas").requestFullscreen();
+$("full").onclick = fullscreen;
+$("canvas").ondblclick = fullscreen;
+addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  if (event.key === "Enter") runCode();
+  else if (event.key === "b") toggleEditor();
+  else return;
+  event.preventDefault();
+}, true);  // before the editor, which binds Ctrl+Enter itself
+
+// The two separators set a CSS variable, in percent of their container; it is remembered.
+function splitter(handle, name, container, size) {
+  const set = (percent) => {
+    percent = Math.min(80, Math.max(10, percent));
+    container.style.setProperty(name, percent + "%");
+    localStorage.setItem(name, percent);
+    editor?.refresh();
+  };
+  handle.onpointerdown = (event) => {
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+  handle.onpointermove = (event) => {
+    if (handle.hasPointerCapture(event.pointerId)) set(size(event, container.getBoundingClientRect()));
+  };
+  handle.onkeydown = (event) => {
+    const step = { ArrowLeft: -2, ArrowRight: 2, ArrowUp: 2, ArrowDown: -2 }[event.key];
+    if (step) set((parseFloat(container.style.getPropertyValue(name)) || (name === "--editor" ? 42 : 25)) + step);
+  };
+  if (localStorage.getItem(name)) set(Number(localStorage.getItem(name)));
+}
+splitter($("split-x"), "--editor", document.querySelector("main"),
+  (event, box) => 100 * (event.clientX - box.left) / box.width);
+splitter($("split-y"), "--output", $("view"),
+  (event, box) => 100 * (box.bottom - event.clientY) / box.height);
+
+// site.zip holds the packages (python-webgpu unpacks it into /), main.py the script.
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const chunks = [];
+  let size = 0;
+  for (const reader = response.body.getReader(); ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.length;
+    state.textContent = `Downloading ${url}: ${(size / 1e6).toFixed(0)} MB`;
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+
+createPythonWebGPU({
+  print: show(console.log),
+  printErr: show(console.error),
+  preRun: [(Module) => {
+    Module.addRunDependency("site");
+    (async () => {
+      const [site, script] = await Promise.all([download("site.zip"), download("main.py")]);
+      Module.FS.writeFile("/site.zip", site);
+      Module.FS.writeFile("/main.py", script);
+      original = new TextDecoder().decode(script);
+      setCode(localStorage.getItem("code") ?? original);
+      state.textContent = "Unpacking...";
+      Module.removeRunDependency("site");
+    })().catch((error) => {
+      console.error(error);
+      state.textContent = String(error);
+      document.body.dataset.status = "error";
+    });
+  }],
+}).then((module) => {
+  python = module;
+  run.disabled = false;
+  runCode();
+});
+</script>

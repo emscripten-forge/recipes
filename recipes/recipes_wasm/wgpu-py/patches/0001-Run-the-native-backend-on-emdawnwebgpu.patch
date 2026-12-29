@@ -1,0 +1,203 @@
+--- a/wgpu/_async.py	2026-12-23 13:56:53.419305860 +0100
++++ b/wgpu/_async.py	2026-12-23 14:08:23.236369890 +0100
+@@ -10,7 +10,7 @@
+ 
+ logger = logging.getLogger("wgpu")
+ 
+-IS_PYODIDE = sys.platform == "emscripten"
++IS_PYODIDE = "pyodide" in sys.modules
+ 
+ 
+ def detect_current_async_lib():
+--- a/wgpu/backends/auto.py	2026-12-23 13:56:53.420014804 +0100
++++ b/wgpu/backends/auto.py	2026-12-23 13:57:16.547675759 +0100
+@@ -18,10 +18,7 @@
+ def _auto_load_backend():
+     """Decide on the backend automatically."""
+ 
+-    if sys.platform == "emscripten":
+-        return _load_backend("js_webgpu")
+-    else:
+-        return _load_backend("wgpu_native")
++    return _load_backend("wgpu_native")
+ 
+ 
+ gpu = _auto_load_backend()
+--- a/wgpu/backends/wgpu_native/_api.py	2026-12-23 13:56:53.420184286 +0100
++++ b/wgpu/backends/wgpu_native/_api.py	2026-12-23 14:10:35.179840408 +0100
+@@ -18,6 +18,7 @@
+ from __future__ import annotations
+ 
+ import os
++import sys
+ import time
+ import logging
+ from weakref import WeakKeyDictionary
+@@ -581,7 +582,7 @@
+ 
+         # H: void f(WGPUInstance instance)
+         libf.wgpuInstanceProcessEvents(instance)
+-        assert promise._state != "pending"
++        assert sys.platform == "emscripten" or promise._state != "pending"
+ 
+         return promise
+ 
+@@ -691,6 +692,14 @@
+ 
+ class GPUPromise(classes.GPUPromise[AwaitedType]):
+     def _sync_wait(self):
++        if sys.platform == "emscripten":
++            # No threads: yield to the browser (JSPI) until the callback has run.
++            import _webgpu_yield
++
++            while not self._thread_event.is_set():
++                _webgpu_yield.sleep()
++                libf.wgpuInstanceProcessEvents(get_wgpu_instance())
++            return
+         # In the wgpu-native backend, we do the polling in a per-device thread.
+         # The base class already sets a threading.Event, we can just use that here.
+         self._thread_event.wait()
+@@ -761,7 +770,10 @@
+         # that wgpu-core claims are guaranteed to exist on any (compatible)
+         # surface.
+ 
+-        capabilities["usages"] = c_capabilities.usages
++        # emdawnwebgpu leaves usages unset; a browser canvas takes any of these.
++        capabilities["usages"] = c_capabilities.usages or (
++            flags.TextureUsage.RENDER_ATTACHMENT | flags.TextureUsage.COPY_SRC
++        )
+ 
+         if c_capabilities.formats:
+             capabilities["formats"] = formats = []
+@@ -1041,6 +1053,8 @@
+         return GPUTexture(label, texture_id, device, tex_info)
+ 
+     def _present_screen(self):
++        if sys.platform == "emscripten":
++            return  # the browser presents when the program yields
+         # H: WGPUStatus f(WGPUSurface surface)
+         status = libf.wgpuSurfacePresent(self._surface_id)
+         if status != lib.WGPUStatus_Success:
+@@ -1377,7 +1391,7 @@
+ 
+         # H: void f(WGPUInstance instance)
+         libf.wgpuInstanceProcessEvents(get_wgpu_instance())
+-        assert promise._state != "pending"
++        assert sys.platform == "emscripten" or promise._state != "pending"
+ 
+         return promise
+ 
+@@ -1417,16 +1431,17 @@
+             libf.wgpuDevicePoll(internal, block, ffi.NULL)
+ 
+         self._poller = PollThread(poll_func)
+-        self._poller.start()
++        if sys.platform != "emscripten":  # no threads; events come from the browser
++            self._poller.start()
+ 
+     def _poll(self, block=False):
+         # Internal function
+-        if self._internal:
++        if self._internal and sys.platform != "emscripten":
+             # H: WGPUBool f(WGPUDevice device, WGPUBool wait, WGPUSubmissionIndex const *submissionIndex)
+             libf.wgpuDevicePoll(self._internal, block, ffi.NULL)
+ 
+     def _poll_wait(self):
+-        if self._internal:
++        if self._internal and sys.platform != "emscripten":
+             # H: WGPUBool f(WGPUDevice device, WGPUBool wait, WGPUSubmissionIndex const *submissionIndex)
+             libf.wgpuDevicePoll(self._internal, True, ffi.NULL)
+ 
+@@ -2609,7 +2624,13 @@
+ 
+         # Get mapped memoryview.
+         # H: void * f(WGPUBuffer buffer, size_t offset, size_t size)
+-        src_ptr = libf.wgpuBufferGetMappedRange(self._internal, offset, size)
++        # Dawn returns NULL from the non-const getter for a read mapping.
++        get_range = (
++            libf.wgpuBufferGetConstMappedRange
++            if sys.platform == "emscripten"
++            else libf.wgpuBufferGetMappedRange
++        )
++        src_ptr = get_range(self._internal, offset, size)
+         src_address = int(ffi.cast("intptr_t", src_ptr))
+         src_m = get_memoryview_from_address(src_address, size)
+ 
+--- a/wgpu/backends/wgpu_native/_ffi.py	2026-12-23 13:56:53.420224503 +0100
++++ b/wgpu/backends/wgpu_native/_ffi.py	2026-12-23 13:58:16.110813936 +0100
+@@ -20,6 +20,15 @@
+     raise ImportError(f"{__name__} needs cffi 1.10 or later.")
+ 
+ 
++# Emscripten: emdawnwebgpu's webgpu.h has the same ABI as ours, plus the canvas surface.
++_EMSCRIPTEN_CDEF = """
++typedef struct WGPUEmscriptenSurfaceSourceCanvasHTMLSelector {
++    WGPUChainedStruct chain;
++    WGPUStringView selector;
++} WGPUEmscriptenSurfaceSourceCanvasHTMLSelector;
++"""
++
++
+ def get_wgpu_header():
+     """Read header file and strip some stuff that cffi would stumble on."""
+     clean_header_filename = get_header_filename("combined_header.h")
+@@ -129,9 +138,16 @@
+ # NOTE: `import wgpu.backends.wgpu_native` is used in pyinstaller tests to verify
+ # that we can load the DLL after freezing
+ ffi = FFI()
+-ffi.cdef(get_wgpu_header())
++_header = get_wgpu_header()
++if sys.platform == "emscripten":
++    # WGPU_STRLEN and WGPU_WHOLE_MAP_SIZE are SIZE_MAX, spelled as 64 bit in the header.
++    for _name in ("WGPU_STRLEN", "WGPU_WHOLE_MAP_SIZE"):
++        _header = _header.replace(f"{_name} 0xffffffffffffffff", f"{_name} {2 * sys.maxsize + 1:#x}")
++    _header += _EMSCRIPTEN_CDEF
++ffi.cdef(_header)
+ ffi.set_source("wgpu.h", None)
+-lib_path = get_wgpu_lib_path()  # store path on this module so it can be checked
++# On Emscripten, webgpu is linked into the main module: dlopen(None).
++lib_path = None if sys.platform == "emscripten" else get_wgpu_lib_path()
+ lib = ffi.dlopen(lib_path)
+ lib_version_info = get_lib_version_info()
+ 
+--- a/wgpu/backends/wgpu_native/_helpers.py	2026-12-23 13:56:53.420261489 +0100
++++ b/wgpu/backends/wgpu_native/_helpers.py	2026-12-23 14:07:53.934979580 +0100
+@@ -190,6 +190,13 @@
+         else:
+             raise RuntimeError("Unexpected Linux surface platform '{platform}'.")
+ 
++    elif sys.platform == "emscripten":
++        struct = ffi.new("WGPUEmscriptenSurfaceSourceCanvasHTMLSelector *")
++        selector = ffi.new("char[]", present_info["window"].encode())
++        struct.selector.data = selector
++        struct.selector.length = len(selector) - 1
++        struct.chain.sType = 0x00040000
++
+     else:  # no-cover
+         raise RuntimeError("Cannot get surface id: unsupported platform.")
+ 
+@@ -330,6 +337,13 @@
+             self._logger.error(message.splitlines()[0] + " (hiding from now)")
+ 
+ 
++def _unavailable(name):
++    def func(*args):
++        raise NotImplementedError(f"{name} is not available in the browser")
++
++    return func
++
++
+ class SafeLibCalls:
+     """Object that copies all library functions, but wrapped in such
+     a way that errors occurring in that call are raised as exceptions.
+@@ -342,7 +356,9 @@
+     def _make_function_copies(self, lib):
+         for name in dir(lib):
+             if name.startswith("wgpu"):
+-                ob = getattr(lib, name)
++                ob = getattr(lib, name, None)
++                if ob is None:  # wgpu-native extension, absent from Dawn
++                    ob = _unavailable(name)
+                 if callable(ob):
+                     setattr(self, name, self._make_proxy_func(name, ob))
+ 

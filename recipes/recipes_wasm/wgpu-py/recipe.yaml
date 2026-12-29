@@ -1,0 +1,69 @@
+context:
+  name: wgpu
+  version: 0.33.0
+
+package:
+  name: wgpu-py
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  sha256: 7b41b3e5f3c96e166c13b3036c3a98023c2200e84ff0f1ab27adc580fa70308c
+  patches:
+  # The wgpu-native backend, unchanged in its ABI, on emdawnwebgpu: waits yield through
+  # JSPI, no threads, canvas surfaces from a CSS selector. Needs a host program that links
+  # WebGPU and provides the _webgpu_yield module (python-webgpu).
+  - patches/0001-Run-the-native-backend-on-emdawnwebgpu.patch
+
+build:
+  number: 0
+  noarch: python
+  script: python -m pip install . --no-deps --no-build-isolation --prefix=${PREFIX} -vv
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - python ${{ python_min }}.*
+  - pip
+  - hatchling
+  - requests
+  host:
+  - python =${{ python_min }}
+  run:
+  - python >=${{ python_min }}
+  - cffi
+  - rendercanvas >=2.7
+
+tests:
+# Importing the backend needs the host program: python-webgpu runs it in a browser.
+- script: pytester
+  files:
+    recipe:
+    - test_wgpu.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+- script: target_platform=${{ host_platform }} generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/pygfx/wgpu-py
+  repository: https://github.com/pygfx/wgpu-py
+  documentation: https://wgpu-py.readthedocs.io
+  license: BSD-2-Clause
+  license_file: LICENSE
+  summary: WebGPU for Python
+
+extra:
+  recipe-maintainers:
+  - Alex-PLACET
