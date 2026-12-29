@@ -1,0 +1,68 @@
+diff --git a/crates/ruff/Cargo.toml b/crates/ruff/Cargo.toml
+index 21777e9..3af58c0 100644
+--- a/crates/ruff/Cargo.toml
++++ b/crates/ruff/Cargo.toml
+@@ -45,7 +45,6 @@ bitflags = { workspace = true }
+ cachedir = { workspace = true }
+ clap = { workspace = true, features = ["derive", "env", "wrap_help"] }
+ clap_complete_command = { workspace = true }
+-clearscreen = { workspace = true }
+ colored = { workspace = true }
+ filetime = { workspace = true }
+ globwalk = { workspace = true }
+@@ -71,6 +70,9 @@ tracing = { workspace = true, features = ["log"] }
+ walkdir = { workspace = true }
+ wild = { workspace = true }
+ 
++[target.'cfg(not(target_family = "wasm"))'.dependencies]
++clearscreen = { workspace = true }
++
+ [target.'cfg(all(not(target_os = "windows"), not(target_os = "openbsd"), not(target_os = "aix"), not(target_os = "android"), any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "powerpc64", target_arch = "riscv64")))'.dependencies]
+ tikv-jemallocator = { workspace = true }
+ 
+diff --git a/crates/ruff/src/commands/add_noqa.rs b/crates/ruff/src/commands/add_noqa.rs
+index 8ba8143..caea928 100644
+--- a/crates/ruff/src/commands/add_noqa.rs
++++ b/crates/ruff/src/commands/add_noqa.rs
+@@ -3,7 +3,6 @@ use std::time::Instant;
+ 
+ use anyhow::Result;
+ use log::{debug, error};
+-#[cfg(not(target_family = "wasm"))]
+ use rayon::prelude::*;
+ 
+ use ruff_linter::SuppressionKind;
+diff --git a/crates/ruff/src/commands/check.rs b/crates/ruff/src/commands/check.rs
+index f383641..392afde 100644
+--- a/crates/ruff/src/commands/check.rs
++++ b/crates/ruff/src/commands/check.rs
+@@ -7,7 +7,6 @@ use anyhow::Result;
+ use colored::Colorize;
+ use ignore::Error;
+ use log::{debug, warn};
+-#[cfg(not(target_family = "wasm"))]
+ use rayon::prelude::*;
+ use ruff_linter::message::{RenderContext, create_panic_diagnostic};
+ use ruff_python_ast::{SourceType, TomlSourceType};
+diff --git a/crates/ruff_db/Cargo.toml b/crates/ruff_db/Cargo.toml
+index 2f4d12c..8126b39 100644
+--- a/crates/ruff_db/Cargo.toml
++++ b/crates/ruff_db/Cargo.toml
+@@ -29,6 +29,7 @@ camino = { workspace = true }
+ compact_str = { workspace = true }
+ dashmap = { workspace = true }
+ dunce = { workspace = true }
++etcetera = { workspace = true, optional = true }
+ filetime = { workspace = true }
+ get-size2 = { workspace = true }
+ ignore = { workspace = true, optional = true }
+@@ -53,9 +54,6 @@ url = { workspace = true, optional = true }
+ which = { workspace = true, optional = true }
+ zip = { workspace = true }
+ 
+-[target.'cfg(not(target_arch="wasm32"))'.dependencies]
+-etcetera = { workspace = true, optional = true }
+-
+ [target.'cfg(target_arch="wasm32")'.dependencies]
+ web-time = { workspace = true, default-features = false }
+ 
