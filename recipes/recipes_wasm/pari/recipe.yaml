@@ -2,54 +2,125 @@ context:
   name: pari
   version: 2.19.1
 
-package:
-  name: ${{ name }}-static
-  version: ${{ version }}
-
 source:
   url: https://pari.math.u-bordeaux.fr/pub/pari/unix/pari-${{ version }}.tar.gz
   sha256: 419553b11ff8c3ecb8e9031b7d91d7cee003a5d721e685fcb499565c96fe2943
 
 build:
-  number: 1
+  number: 2
 
-requirements:
+outputs:
+- staging:
+    name: pari-build
+  requirements:
+    build:
+    - autoconf
+    - automake
+    - libtool
+    - make
+    - pkg-config
+    - autoconf-archive
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    host:
+    - gmp-static
+    - readline-static
+    - ncurses-static
   build:
-  - autoconf
-  - automake
-  - libtool
-  - make
-  - pkg-config
-  - autoconf-archive
-  - ${{ compiler('c') }}
-  - ${{ compiler('cxx') }}
-  host:
-  - gmp-static
-  - readline-static
-  - ncurses-static
-  run:
-  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
-  - ${{ pin_compatible('readline-static', lower_bound='x', upper_bound='x') }}
-  - ${{ pin_compatible('ncurses-static', lower_bound='x', upper_bound='x') }}
+    script: build.sh
 
-tests:
-- package_contents:
-    lib:
-    - libpari.a
-    include:
-    - pari/pari.h
+#==============================================================================#
+
+- package:
+    name: pari-dev
+    version: ${{ version }}
+  inherit: pari-build
+  build:
     files:
-    - bin/gp-sta.js
-    - bin/gp-sta.wasm
-- script:
-  - echo "print(factor(2^64+1))" | node ${PREFIX}/bin/gp-sta.js -q
+      include:
+      - include/
+      - lib/pari/
+      - share/
   requirements:
-    build:
-    - nodejs
-- script: generic-testing
+    host:
+    - gmp-static
+    - readline-static
+    - ncurses-static
+    run:
+    - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('readline-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('ncurses-static', lower_bound='x', upper_bound='x') }}
+  tests:
+  - package_contents:
+      files:
+      - include/pari/pari.h
+      - lib/pari/pari.cfg
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+
+- package:
+    name: pari-static
+    version: ${{ version }}
+  inherit: pari-build
+  build:
+    files:
+      include:
+      - bin/
+      - lib/libpari.a
   requirements:
-    build:
-    - generic-testing
+    host:
+    - gmp-static
+    - readline-static
+    - ncurses-static
+    run:
+    - ${{ pin_subpackage('pari-dev', exact=True) }}
+    - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('readline-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('ncurses-static', lower_bound='x', upper_bound='x') }}
+  tests:
+  - package_contents:
+      files:
+      - bin/gp-sta.js
+      - bin/gp-sta.wasm
+      lib:
+      - libpari.a
+  - script:
+    - echo "print(factor(2^64+1))" | node ${PREFIX}/bin/gp-sta.js -q
+    requirements:
+      build:
+      - nodejs
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+
+- package:
+    name: pari
+    version: ${{ version }}
+  inherit: pari-build
+  build:
+    files:
+      include:
+      - lib/libpari.so
+  requirements:
+    run_constraints:
+    - ${{ pin_subpackage('pari-dev', exact=True) }}
+    run_exports:
+    - ${{ pin_subpackage('pari', upper_bound='x') }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libpari.so
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 about:
   homepage: https://pari.math.u-bordeaux.fr/

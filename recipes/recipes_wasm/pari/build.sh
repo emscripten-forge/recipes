@@ -24,3 +24,13 @@ emmake make install RANLIB=emranlib
 
 cp gp-sta.js "${PREFIX}/bin/"
 cp gp-sta.wasm "${PREFIX}/bin/"
+
+# Link the shared library from the static archive.  PARI links its own
+# objects into libpari.a; building the shared library afterwards gives the
+# wasm dynamic linker one copy of PARI's internal static state instead of
+# embedding an independent copy in every extension module.
+em++ -shared -fPIC -fwasm-exceptions \
+    -Wl,--whole-archive "${PREFIX}/lib/libpari.a" -Wl,--no-whole-archive \
+    -L"${PREFIX}/lib" -lgmp -lreadline -lncurses -lm \
+    -Wl,-rpath,/lib \
+    -o "${PREFIX}/lib/libpari.so"
