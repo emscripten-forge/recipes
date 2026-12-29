@@ -1,0 +1,62 @@
+context:
+  name: llama-cpp-python
+  version: 0.3.38
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://files.pythonhosted.org/packages/source/l/llama_cpp_python/llama_cpp_python-${{ version }}.tar.gz
+  sha256: 0570c9736b5e2a239b651da18687238eeba7fc2369dcdfd8cbb009dc1321e23f
+
+build:
+  number: 0
+  script: build.sh
+
+requirements:
+  build:
+  - python
+  - cross-python_${{ target_platform }}
+  - ${{ compiler('c') }}
+  - ${{ compiler('cxx') }}
+  - cmake
+  - make
+  - pip
+  - scikit-build-core >=0.9.2
+  host:
+  - python-dev
+  - pip
+  run:
+  - python
+  - numpy >=1.20.0
+  - typing-extensions >=4.5.0
+  - diskcache >=5.6.1
+  - jinja2 >=2.11.3
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_llama_cpp_python.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/abetlen/llama-cpp-python
+  license: MIT
+  license_file: LICENSE.md
+  summary: Python bindings for llama.cpp
+  repository: https://github.com/abetlen/llama-cpp-python
+
+extra:
+  recipe-maintainers:
+  - arjxn-py
