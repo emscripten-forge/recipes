@@ -55,8 +55,8 @@ export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_
 make -j"${CPU_COUNT:-4}"
 make install
 
-install -Dm644 "${RECIPE_DIR}/cmake/FFmpegConfig.cmake" \
-  "${PREFIX}/lib/cmake/FFmpeg/FFmpegConfig.cmake"
+mkdir -p "${PREFIX}/lib/cmake/FFmpeg"
+cp "${RECIPE_DIR}/cmake/FFmpegConfig.cmake" "${PREFIX}/lib/cmake/FFmpeg/"
 
 # FFmpeg writes its build-time prefix into pkg-config files. Make them
 # relocatable after packaging.
