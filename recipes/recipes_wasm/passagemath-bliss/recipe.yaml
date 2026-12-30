@@ -10,8 +10,15 @@ source:
   sha256: 0606daeb834fb137b426ee69a683ecd1bb91a708e04bc9afb81e313a3f00c148
 
 build:
-  script: ${{ PYTHON }} -m pip install .
-  number: 0
+  script: |
+    # libbliss.a is built with GMP support (BLISS_USE_GMP), but the
+    # passagemath-bliss Cython extension declares only `libraries = bliss`
+    # and does not cimport sage.libs.gmp, so libgmp was not linked and the
+    # __gmpz_* references remained unresolved env imports in the wasm side
+    # module. Link libgmp.a explicitly.
+    export LDFLAGS="$LDFLAGS -L${PREFIX}/lib -lgmp"
+    ${{ PYTHON }} -m pip install .
+  number: 1
 
 requirements:
   build:
@@ -30,6 +37,7 @@ requirements:
   host:
   - python-dev
   - python
+  - gmp-static
   - bliss-static
   run:
   - python
