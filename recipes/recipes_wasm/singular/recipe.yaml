@@ -9,7 +9,7 @@ source:
   target_directory: web
 
 build:
-  number: 0
+  number: 1
 
 outputs:
 - staging:
@@ -168,6 +168,41 @@ outputs:
   # traverser uses std::thread; threads only start for nthreads > 0 (default
   # 0, same as the gfanlib package). Configured with --disable-pthreads,
   # nothing is compiled with -pthread.
+  - script: generic-testing --allow-pthread
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+
+# shared libSingular for the Python extension modules of passagemath-singular
+- package:
+    name: libsingular
+    version: ${{ version }}
+  inherit: singular-build
+  build:
+    files:
+      include:
+      - lib/libSingular.so
+  requirements:
+    run_exports:
+    - ${{ pin_subpackage('libsingular', upper_bound='x') }}
+    - ${{ pin_subpackage('singular-data', exact=True) }}
+    ignore_run_exports:
+      by_name:
+      - gmp-static
+      - ntl-static
+      - libflint-static
+      - mpfr-static
+      - cddlib-static
+      - normaliz-static
+      - memtailor-static
+      - mathic-static
+      - mathicgb
+  tests:
+  - package_contents:
+      files:
+      - lib/libSingular.so
   - script: generic-testing --allow-pthread
     requirements:
       build:

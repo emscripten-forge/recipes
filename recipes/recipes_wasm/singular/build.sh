@@ -93,3 +93,24 @@ make -C doc -f Makefile-docbuild singular.idx LIBPARSE="${SRC_DIR}/Singular/libp
 mkdir -p "${PREFIX}/share/info" "${PREFIX}/share/singular"
 cp doc/singular.info "${PREFIX}/share/info/"
 cp doc/singular.idx "${PREFIX}/share/singular/"
+
+# Link the shared library from the static archives.  Every extension module
+# of passagemath-singular otherwise embeds its own static copy of libSingular,
+# including its global interpreter state (sArithBase, si_opt_*, currRing, ...),
+# so siInit() run from one extension module leaves another module's copy
+# uninitialized.  A single shared library gives all extension modules the
+# same copy of Singular's state.
+em++ -shared -fPIC -fwasm-exceptions \
+    -Wl,--allow-multiple-definition \
+    -Wl,--whole-archive \
+    "${PREFIX}/lib/libSingular.a" \
+    "${PREFIX}/lib/libfactory.a" \
+    "${PREFIX}/lib/libpolys.a" \
+    "${PREFIX}/lib/libomalloc.a" \
+    "${PREFIX}/lib/libsingular_resources.a" \
+    -Wl,--no-whole-archive \
+    -L"${PREFIX}/lib" \
+    -lgmp -lflint -lntl -lmpfr -lcddgmp -lnormaliz -lmathicgb -lmathic -lmemtailor \
+    -lm \
+    -Wl,-rpath,/lib \
+    -o "${PREFIX}/lib/libSingular.so"
