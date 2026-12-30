@@ -2,8 +2,13 @@
 
 set -eux
 
-unset EXCEPTION_HANDLING_FLAGS
-unset EMCC_CFLAGS
+# Keep the standard emscripten-forge EMCC_CFLAGS/EXCEPTION_HANDLING_FLAGS:
+# they include "-fwasm-exceptions -sSUPPORT_LONGJMP=wasm", which is what the
+# JupyterLite wasm-exceptions main kernel uses.  Compiling GAP/libgap with the
+# default legacy JS-exception longjmp instead makes its objects reference
+# invoke_* helpers (e.g. invoke_viii), which the main kernel does not provide,
+# so loading sage.libs.gap.libgap (or permgroup) fails with "Dynamic linking
+# error: cannot resolve symbol invoke_viii".
 BASEDIR="$(pwd)"
 
 if ! command -v emmake &> /dev/null; then
