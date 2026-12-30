@@ -1,5 +1,5 @@
 diff --git a/DESCRIPTION b/DESCRIPTION
-index 9828f27..4dbd722 100644
+index c07e40e..abd240e 100644
 --- a/DESCRIPTION
 +++ b/DESCRIPTION
 @@ -33,15 +33,10 @@ Imports:
@@ -18,48 +18,33 @@ index 9828f27..4dbd722 100644
  Suggests:
      doParallel,
      iterators,
-@@ -108,4 +103,4 @@ Collate:
-     'UTILS-tslist.R'
-     'UTILS-utils.R'
-     'UTILS-zscore.R'
--    'pkg.R'
-+    'pkg.R'
-\ No newline at end of file
 diff --git a/NAMESPACE b/NAMESPACE
-index 2ddc3d8..9445211 100644
+index 7711f49..0778605 100644
 --- a/NAMESPACE
 +++ b/NAMESPACE
-@@ -73,8 +73,8 @@ importFrom(Matrix,rowSums)
- importFrom(Matrix,sparseMatrix)
+@@ -75,10 +75,6 @@ importFrom(Matrix,
+ )
  importFrom(RSpectra,eigs_sym)
  importFrom(Rcpp,evalCpp)
--importFrom(RcppParallel,RcppParallelLibs)
--importFrom(RcppParallel,defaultNumThreads)
-+#importFrom(RcppParallel,RcppParallelLibs)
-+#importFrom(RcppParallel,defaultNumThreads)
- importFrom(clue,as.cl_class_ids)
- importFrom(clue,as.cl_membership)
- importFrom(clue,cl_class_ids)
-@@ -135,9 +135,9 @@ importFrom(rlang,exprs)
- importFrom(rlang,is_call)
- importFrom(rlang,list2)
- importFrom(rlang,syms)
--importFrom(shiny,runApp)
--importFrom(shiny,shinyApp)
+-importFrom(RcppParallel,
+-  RcppParallelLibs,
+-  defaultNumThreads
+-)
+ importFrom(clue,
+   as.cl_class_ids,
+   as.cl_membership,
+@@ -155,11 +151,6 @@ importFrom(rlang,
+   list2,
+   syms
+ )
+-importFrom(shiny,
+-  runApp,
+-  shinyApp
+-)
 -importFrom(shinyjs,useShinyjs)
-+#importFrom(shiny,runApp)
-+#importFrom(shiny,shinyApp)
-+#importFrom(shinyjs,useShinyjs)
- importFrom(stats,approx)
- importFrom(stats,as.dist)
- importFrom(stats,as.hclust)
-@@ -153,4 +153,4 @@ importFrom(stats,runif)
- importFrom(stats,update)
- importFrom(utils,head)
- importFrom(utils,packageVersion)
--useDynLib(dtwclust, .registration = TRUE)
-+useDynLib(dtwclust, .registration = TRUE)
-\ No newline at end of file
+ importFrom(stats,
+   approx,
+   as.dist,
 diff --git a/R/RD-helpers.R b/R/RD-helpers.R
 index d074652..672d730 100644
 --- a/R/RD-helpers.R
@@ -158,38 +143,36 @@ index 7e82752..ec37aab 100644
  CPP_SOURCES = $(shell find . -type f -name '*.cpp')
  
 diff --git a/src/centroids/dba.cpp b/src/centroids/dba.cpp
-index b8b0075..6cad083 100644
+index dcb3c0b..7dfc8cb 100644
 --- a/src/centroids/dba.cpp
 +++ b/src/centroids/dba.cpp
-@@ -4,7 +4,7 @@
+@@ -2,7 +2,6 @@
  #include <utility> // std::move
  
  #include <RcppArmadillo.h>
 -#include <RcppParallel.h>
-+
+ #include "R-gateways.h"
  
  #include "../distances/calculators.h"
- #include "../distances/details.h" // dtw_basi
 diff --git a/src/centroids/sdtw-cent.cpp b/src/centroids/sdtw-cent.cpp
-index 12b8287..c873f07 100644
+index c298cfc..c9bc151 100644
 --- a/src/centroids/sdtw-cent.cpp
 +++ b/src/centroids/sdtw-cent.cpp
-@@ -5,7 +5,7 @@
+@@ -3,7 +3,6 @@
  #include <utility> // std::move
  
  #include <RcppArmadillo.h>
 -#include <RcppParallel.h>
-+
+ #include "R-gateways.h"
  
  #include "../distances/calculators.h"
- #include "../distances/details.h" // sdtw
 diff --git a/src/distmat/distmat-loop.cpp b/src/distmat/distmat-loop.cpp
-index 4440617..ada4edc 100644
+index c8530f4..a5d067b 100644
 --- a/src/distmat/distmat-loop.cpp
 +++ b/src/distmat/distmat-loop.cpp
-@@ -2,6 +2,7 @@
- 
+@@ -1,6 +1,7 @@
  #include <RcppArmadillo.h>
+ #include "R-gateways.h"
  
 +#include "../utils/ParallelWorker.h"
  #include "../distances/calculators.h"
@@ -225,17 +208,17 @@ index 10a9533..e2fa024 100644
  
  namespace dtwclust {
 diff --git a/src/distmat/dtw-lb.cpp b/src/distmat/dtw-lb.cpp
-index 2a6e51a..fb97b76 100644
+index 4a7db5c..2f2423a 100644
 --- a/src/distmat/dtw-lb.cpp
 +++ b/src/distmat/dtw-lb.cpp
-@@ -4,7 +4,6 @@
+@@ -2,7 +2,6 @@
  #include <memory> // shared_ptr
  
  #include <RcppArmadillo.h>
 -#include <RcppParallel.h>
+ #include "R-gateways.h"
  
  #include "../distances/calculators.h"
- #include "../utils/ParallelWorker.h"
 diff --git a/src/distmat/fillers.cpp b/src/distmat/fillers.cpp
 index 0343459..83c5b12 100644
 --- a/src/distmat/fillers.cpp
@@ -249,18 +232,17 @@ index 0343459..83c5b12 100644
  #include "../utils/ParallelWorker.h"
  #include "../utils/utils.h" // get_grain, s2d, id_t
 diff --git a/src/tadpole/tadpole.cpp b/src/tadpole/tadpole.cpp
-index 759d179..92d8028 100644
+index 024b0f2..7d9e3f8 100644
 --- a/src/tadpole/tadpole.cpp
 +++ b/src/tadpole/tadpole.cpp
-@@ -9,7 +9,7 @@
+@@ -7,7 +7,6 @@
  #include <vector>
  
  #include <RcppArmadillo.h>
 -#include <RcppParallel.h>
-+
+ #include "R-gateways.h"
  
  #include "../distances/calculators.h"
- #include "../utils/ParallelWorker.h"
 diff --git a/src/utils/ParallelWorker.cpp b/src/utils/ParallelWorker.cpp
 index bf54143..c77ba05 100644
 --- a/src/utils/ParallelWorker.cpp
@@ -392,19 +374,6 @@ index 2050984..bc8a1ef 100644
  
  private:
      int interrupt_grain(const int grain, const int min, const int max) const;
-diff --git a/tests/testthat.R b/tests/testthat.R
-index 9da4678..9e9aa06 100644
---- a/tests/testthat.R
-+++ b/tests/testthat.R
-@@ -3,7 +3,7 @@ library(foreach)
- library(testthat)
- 
- # coverage for multi-threading might not be possible (?)
--if (nzchar(Sys.getenv("R_COVR"))) RcppParallel::setThreadOptions(1L)
-+if (nzchar(Sys.getenv("R_COVR"))) #RcppParallel::setThreadOptions(1L)
- # old reporter for CMD checks
- options(testthat.default_reporter = "summary")
- 
 diff --git a/tests/testthat/test-01-unit-02-misc.R b/tests/testthat/test-01-unit-02-misc.R
 index 956e491..90ecedf 100644
 --- a/tests/testthat/test-01-unit-02-misc.R
@@ -440,6 +409,19 @@ index d1b645d..2c81b34 100644
          # to test that other RNGkinds won't affect
          RNGkind("default")
          # for regression tests' comparisons
+diff --git a/tests/testthat.R b/tests/testthat.R
+index 9da4678..9e9aa06 100644
+--- a/tests/testthat.R
++++ b/tests/testthat.R
+@@ -3,7 +3,7 @@ library(foreach)
+ library(testthat)
+ 
+ # coverage for multi-threading might not be possible (?)
+-if (nzchar(Sys.getenv("R_COVR"))) RcppParallel::setThreadOptions(1L)
++if (nzchar(Sys.getenv("R_COVR"))) #RcppParallel::setThreadOptions(1L)
+ # old reporter for CMD checks
+ options(testthat.default_reporter = "summary")
+ 
 diff --git a/timing-experiments/00-main.R b/timing-experiments/00-main.R
 index 0d3540b..c17a908 100644
 --- a/timing-experiments/00-main.R
