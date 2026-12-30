@@ -52,7 +52,7 @@ def validate_build_number(number: int | str, context: dict | None = None) -> Non
         if number < 0:
             raise ValueError("build.number must be an integer >= 0")
         return
-    if number == "${{ build_number }}":
+    if number.startswith(("${{ build_number }}", "${{ build_number + ")):
         context_build_number = (context or {}).get("build_number")
         if not isinstance(context_build_number, int) or context_build_number < 0:
             raise ValueError("context.build_number must be an integer >= 0")
