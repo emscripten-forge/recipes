@@ -372,7 +372,8 @@ find "${PREFIX}/lib" -maxdepth 1 \( -name 'libpolymake.so*' -o -name 'libpolymak
 # (and which this recipe's package_contents test expects).
 cp build/Opt/lib/libpolymake-core.a "${PREFIX}/lib/"
 
-LICENSE_DIR="${PREFIX}/share/licenses/${PKG_NAME}"
+# PKG_NAME is empty in the staging output that runs this script
+LICENSE_DIR="${PREFIX}/share/licenses/polymake"
 mkdir -p "${LICENSE_DIR}"
 install -Dm644 "${SRC_DIR}/COPYING" "${LICENSE_DIR}/COPYING"
 
