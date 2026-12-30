@@ -153,6 +153,44 @@ test_8 <- function() {
   TRUE
 }
 
+test_9 <- function() {
+  old_options <- options(shiny.autoreload = TRUE, shiny.autoreload.interval = 10)
+  dir <- tempfile("shiny-autoreload-")
+  dir.create(dir)
+  session <- MockShinySession$new()
+  on.exit({
+    session$close()
+    options(old_options)
+    unlink(dir, recursive = TRUE)
+  })
+
+  changes <- 0L
+  unregister <- shiny:::autoReloadCallbacks$register(function() changes <<- changes + 1L)
+  on.exit(unregister(), add = TRUE)
+  stop_monitor <- withReactiveDomain(session, shiny:::initAutoReloadMonitor(dir))
+  on.exit(stop_monitor(), add = TRUE)
+  session$flushReact()
+  assert_identical(changes, 0L)
+
+  writeLines("ignored", file.path(dir, "ignored.txt"))
+  session$elapse(10)
+  assert_identical(changes, 0L)
+
+  file <- file.path(dir, "app.R")
+  writeLines("first", file)
+  session$elapse(10)
+  assert_identical(changes, 1L)
+  unlink(file)
+  session$elapse(10)
+  assert_identical(changes, 2L)
+
+  stop_monitor()
+  writeLines("second", file)
+  session$elapse(10)
+  assert_identical(changes, 2L)
+  TRUE
+}
+
 cat("Running test_1\n"); test_1()
 cat("Running test_2\n"); test_2()
 cat("Running test_3\n"); test_3()
@@ -161,3 +199,4 @@ cat("Running test_5\n"); test_5()
 cat("Running test_6\n"); test_6()
 cat("Running test_7\n"); test_7()
 cat("Running test_8\n"); test_8()
+cat("Running test_9\n"); test_9()
