@@ -1,0 +1,23 @@
+--- a/sage/libs/singular/singular.pyx
++++ b/sage/libs/singular/singular.pyx
+@@ -1797,11 +1797,18 @@
+     # is supported by sage.
+     from sage.features import FeatureNotPresentError
+     from sage.features.singular import Singular
+-    from os.path import dirname
++    from os.path import dirname, isdir, join
+     try:
+         singular_executable = Singular().absolute_filename()
+     except FeatureNotPresentError:
+-        pass
++        # No Singular executable is available (for example in an
++        # emscripten or conda installation that only provides libSingular
++        # and the singular-data package).  Point libSingular directly at
++        # the data directory so that standard.lib etc. are found.
++        if "SINGULAR_DATA_DIR" not in os.environ:
++            from sage.env import SAGE_SHARE
++            if SAGE_SHARE and isdir(join(SAGE_SHARE, "singular", "LIB")):
++                os.environ["SINGULAR_DATA_DIR"] = SAGE_SHARE
+     else:
+         os.environ["SINGULAR_BIN_DIR"] = dirname(singular_executable)
+ 
