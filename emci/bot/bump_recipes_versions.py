@@ -1,6 +1,8 @@
 import contextlib
 import subprocess
 import os
+from collections import Counter
+from fnmatch import fnmatch
 from pathlib import Path
 from ruamel.yaml import YAML
 import jinja2
@@ -8,7 +10,7 @@ import copy
 from .next_version import next_version
 from .url_exists import url_exists
 from .hash_url import hash_url
-from ..git_utils import bot_github_user_ctx, git_branch_ctx, make_pr_for_recipe, automerge_is_enabled,set_bot_user,get_current_branch_name
+from ..git_utils import bot_github_user_ctx, git_branch_ctx, make_pr_for_recipe, make_pr, automerge_is_enabled,set_bot_user,get_current_branch_name
 import json
 
 # custom error derived from Exception
@@ -19,6 +21,16 @@ class CannotHandleRecipeException(Exception):
         self.recipe_dir = recipe_dir
         self.msg = msg
         super().__init__(f"Cannot handle recipe in {recipe_dir}: {msg}")
+
+
+# Recipe families that must be updated in a single PR: their packages depend
+# on each other at exactly the same version (e.g. all passagemath-* packages
+# require passagemath-abi == ${{ version }}), so bumping one recipe of the
+# family on its own produces a PR that cannot be solved or built.
+# Each entry is the recipe directory name prefix of such a family.
+BUMP_TOGETHER_PREFIXES = [
+    "passagemath-",
+]
 
 
 def get_new_version(recipe_file):
@@ -129,31 +141,46 @@ def make_pr_title(name, old_version, new_version, target_pr_branch_name):
     else:
         return f"Update {name} from {old_version} to {new_version} [{target_pr_branch_name}]"
 
+def recipe_automerge(recipe_dir):
+    # automerge is only enabled if the recipe has a tests section
+    with open(recipe_dir / 'recipe.yaml') as file:
+        recipe = YAML().load(file)
+
+        # Multi-outputs recipe (skip staging build caches)
+        if 'outputs' in recipe:
+            package_outputs = [o for o in recipe['outputs'] if 'staging' not in o]
+            for output in package_outputs:
+                if 'tests' not in output:
+                    return False
+        elif 'tests' not in recipe:
+            return False
+
+    return True
+
+
+def find_recipe_update(recipe_dir):
+    """Return (current_version, new_version, new_sha256) if the recipe has a new
+    version available, else (None, None, None)."""
+
+    recipe_fname = 'recipe.yaml'
+    recipe_file = recipe_dir / recipe_fname
+    if not recipe_file.exists():
+        return None, None, None
+
+    with open(recipe_file) as file:
+        recipe = YAML().load(file)
+    if recipe.get('extra', {}).get('skip-auto-updates'):
+        print(f"⏭️ Skipping {recipe_dir.name}")
+        return None, None, None
+
+    return get_new_version(recipe_file)
+
+
 def bump_recipe_version(recipe_dir, target_pr_branch_name):
 
     recipe_locations = [ ("recipe.yaml", True)]
 
-    current_version = None
-    new_version = None
-    new_sha256 = None
-
-
-    recipe_fname = 'recipe.yaml'
-    if (recipe_dir / recipe_fname).exists():
-        recipe_file = recipe_dir / recipe_fname
-        with open(recipe_file) as file:
-            recipe = YAML().load(file)
-        if recipe.get('extra', {}).get('skip-auto-updates'):
-            print(f"⏭️ Skipping {recipe_dir.name}")
-            return False, None, None
-        cv, nv, h = get_new_version(recipe_file)
-        if nv is not None:
-            new_version = nv
-            current_version = cv
-            new_sha256 = h
-    else:
-        return False, None, None
-
+    current_version, new_version, new_sha256 = find_recipe_update(recipe_dir)
 
     # no new version found -- nothing to do
     if new_version is None:
@@ -162,20 +189,7 @@ def bump_recipe_version(recipe_dir, target_pr_branch_name):
     # use the last directory in the path as the branch name
     name = recipe_dir.name
 
-    # automerge is only enabled if the recipe has a tests section
-    automerge = True
-    with open(recipe_file) as file:
-        recipe = YAML().load(file)
-
-        # Multi-outputs recipe (skip staging build caches)
-        if 'outputs' in recipe:
-            package_outputs = [o for o in recipe['outputs'] if 'staging' not in o]
-            for output in package_outputs:
-                if 'tests' not in output:
-                    automerge = False
-                    break
-        elif 'tests' not in recipe:
-            automerge = False
+    automerge = recipe_automerge(recipe_dir)
 
     if target_pr_branch_name not in ['emscripten-4x', 'emscripten-6x']:
         automerge = False
@@ -201,6 +215,83 @@ def bump_recipe_version(recipe_dir, target_pr_branch_name):
     return True , current_version, new_version
 
 
+def bump_recipe_group(recipe_dirs, prefix, target_pr_branch_name):
+    """Update all recipes of a family (e.g. passagemath-*) in a single PR.
+
+    Recipes of the family that have no new version available are left alone.
+    """
+
+    updates = []
+    for recipe_dir in recipe_dirs:
+        try:
+            current_version, new_version, new_sha256 = find_recipe_update(recipe_dir)
+        except CannotHandleRecipeException as e:
+            print(f"Skipping {recipe_dir}: {e}")
+            continue
+        if new_version is not None:
+            updates.append((recipe_dir, current_version, new_version, new_sha256))
+
+    if not updates:
+        return False, None, None
+
+    # the recipes of the family move from one common version to the next;
+    # if a release is incomplete, name the PR after the most common transition
+    current_version, new_version = Counter(
+        (recipe_old, recipe_new) for _, recipe_old, recipe_new, _ in updates
+    ).most_common(1)[0][0]
+    for recipe_dir, recipe_old, recipe_new, _ in updates:
+        if (recipe_old, recipe_new) != (current_version, new_version):
+            print(f"Note: {recipe_dir.name} moves from {recipe_old} to {recipe_new}")
+
+    automerge = all(recipe_automerge(recipe_dir) for recipe_dir, _, _, _ in updates)
+    if target_pr_branch_name not in ['emscripten-4x', 'emscripten-6x']:
+        automerge = False
+
+    name = f"{prefix}*"
+    branch_name = f"bump-{prefix.rstrip('-')}_{current_version}_to_{new_version}_for_{target_pr_branch_name}"
+    pr_title = make_pr_title(name, current_version, new_version, target_pr_branch_name)
+
+    labels = ['Automerge' if automerge else 'Needs Tests']
+    if target_pr_branch_name == 'emscripten-6x':
+        labels.append('6x')
+        if any(recipe_dir.parent.name == 'recipes_emscripten' for recipe_dir, _, _, _ in updates):
+            labels.append('needs-migration')
+    elif target_pr_branch_name == 'emscripten-4x':
+        labels.append('4x')
+
+    with git_branch_ctx(branch_name, stash_current=False):
+
+        # update all recipes of the family
+        for recipe_dir, _, recipe_new_version, recipe_new_sha256 in updates:
+            update_recipe_version(recipe_dir / 'recipe.yaml', new_version=recipe_new_version, new_sha256=recipe_new_sha256, is_rattler=True)
+
+        # commit the changes and make a PR
+        print(f"Making PR for {name} with title: {pr_title} with target branch {target_pr_branch_name}")
+        make_pr(paths=[recipe_dir for recipe_dir, _, _, _ in updates],
+                pr_title=pr_title,
+                branch_name=branch_name,
+                target_branch_name=target_pr_branch_name,
+                labels=labels)
+
+    return True, current_version, new_version
+
+
+def recipes_matching_pr_package(pr_package, recipe_name_to_recipe_dir):
+    """Return the recipe directories covered by a package name from a bot PR title.
+
+    PRs that update a family of recipes use its name with a wildcard
+    (e.g. 'passagemath-*').
+    """
+
+    if pr_package in recipe_name_to_recipe_dir:
+        return [recipe_name_to_recipe_dir[pr_package]]
+    if any(wildcard in pr_package for wildcard in '*?['):
+        return [recipe_dir for name, recipe_dir in sorted(recipe_name_to_recipe_dir.items())
+                if fnmatch(name, pr_package)]
+
+    return []
+
+
 def try_to_merge_pr(pr, recipe_dir=None, ping=False):
 
     passed = subprocess.run(
@@ -222,11 +313,14 @@ def try_to_merge_pr(pr, recipe_dir=None, ping=False):
 
         maintainers = []
         if recipe_dir is not None:
-            with open(Path(recipe_dir)/"recipe.yaml") as file:
-                recipe = YAML().load(file)
-                if 'extra' in recipe:
-                    if 'recipe-maintainers' in recipe['extra']:
-                        maintainers = recipe['extra']['recipe-maintainers']
+            recipe_dirs = recipe_dir if isinstance(recipe_dir, (list, tuple)) else [recipe_dir]
+            for directory in recipe_dirs:
+                with open(Path(directory)/"recipe.yaml") as file:
+                    recipe = YAML().load(file)
+                    if 'extra' in recipe:
+                        if 'recipe-maintainers' in recipe['extra']:
+                            maintainers.extend(recipe['extra']['recipe-maintainers'])
+            maintainers = list(dict.fromkeys(maintainers))
 
         message = """Either the CI is failing, or the recipe is not tested. I need help from a human."""
         if maintainers and ping:
@@ -321,11 +415,11 @@ def bump_recipe_versions(recipe_dir, pr_target_branch, use_bot=True, pr_limit=30
         # Merge PRs if possible
         if pr_target_branch in ['emscripten-4x', 'emscripten-6x']:
             for pr,pr_pkg in zip(prs_id, prs_packages):
-                # get the recipe dir
-                recipe_dir = recipe_name_to_recipe_dir.get(pr_pkg)
+                # get the recipe dirs
+                recipe_dirs = recipes_matching_pr_package(pr_pkg, recipe_name_to_recipe_dir) or None
 
                 try:
-                    try_to_merge_pr(pr, recipe_dir=recipe_dir, ping=True)
+                    try_to_merge_pr(pr, recipe_dir=recipe_dirs, ping=True)
                 except Exception as e:
                     print(f"Error in {pr}: {e}")
 
@@ -334,7 +428,12 @@ def bump_recipe_versions(recipe_dir, pr_target_branch, use_bot=True, pr_limit=30
             print(f"PR {pr} is for package {pr_pkg}")
 
         # only recipes for which there is no opened PR
-        all_recipes = [recipe for recipe in all_recipes if recipe.name not in prs_packages]
+        recipes_with_pr = {
+            recipe_dir.name
+            for pr_pkg in prs_packages
+            for recipe_dir in recipes_matching_pr_package(pr_pkg, recipe_name_to_recipe_dir)
+        }
+        all_recipes = [recipe for recipe in all_recipes if recipe.name not in recipes_with_pr]
 
         skip_recipes = [
             'python', 'python_abi', 'libpython',
@@ -342,9 +441,34 @@ def bump_recipe_versions(recipe_dir, pr_target_branch, use_bot=True, pr_limit=30
         ]
         all_recipes = [recipe for recipe in all_recipes if recipe.name not in skip_recipes]
 
+        # recipes of a family are updated together in a single PR
+        families = {}
+        for recipe in all_recipes:
+            for prefix in BUMP_TOGETHER_PREFIXES:
+                if recipe.name.startswith(prefix):
+                    families.setdefault(prefix, []).append(recipe)
+        # a family with a single recipe is bumped like any other recipe
+        families = {prefix: recipes for prefix, recipes in families.items() if len(recipes) > 1}
+        family_recipes = {recipe.name for recipes in families.values() for recipe in recipes}
+        single_recipes = [recipe for recipe in all_recipes if recipe.name not in family_recipes]
 
         total_bumped = 0
-        for recipe in all_recipes:
+        for family_prefix, recipes in families.items():
+            try:
+                bumped_version, old_version, new_version = bump_recipe_group(recipes, family_prefix, pr_target_branch)
+                if bumped_version:
+                    print(f"Bumped {family_prefix}* recipes from {old_version} to {new_version}")
+                total_bumped += int(bumped_version)
+            except Exception as e:
+                print(f"Error in {family_prefix}*: {e}")
+
+            if pr_limit is not None and total_bumped >= pr_limit:
+                break
+
+        for recipe in single_recipes:
+            if pr_limit is not None and total_bumped >= pr_limit:
+                break
+
             try:
                 bumped_version, old_version, new_version = bump_recipe_version(recipe, pr_target_branch)
                 if bumped_version:
@@ -352,9 +476,6 @@ def bump_recipe_versions(recipe_dir, pr_target_branch, use_bot=True, pr_limit=30
                 total_bumped += int(bumped_version)
             except Exception as e:
                 print(f"Error in {recipe}: {e}")
-
-            if pr_limit is not None and total_bumped >= pr_limit:
-                break
 
         # some unstaged
         print("Total bumped: ", total_bumped)
