@@ -11,9 +11,13 @@ source:
 
 build:
   script: |
-    export LDFLAGS="$LDFLAGS -Wl,--allow-multiple-definition"
+    # libiml.a calls cblas, but the passagemath-iml Cython extension does not
+    # reference CBLAS_LIBRARIES; link libopenblas.so explicitly so that the
+    # wasm side module records the dylink neededDynlibs entry and resolves
+    # the cblas_* imports at load time.
+    export LDFLAGS="$LDFLAGS -Wl,--allow-multiple-definition -L${PREFIX}/lib -lopenblas"
     ${{ PYTHON }} -m pip install .
-  number: 0
+  number: 1
 
 requirements:
   build:
@@ -38,6 +42,9 @@ requirements:
   - mpc-static
   - libflint-static
   - iml-static
+  # libiml.a calls cblas; openblas-dev provides cblas headers, openblas.pc,
+  # and libopenblas.so in the host environment, and its run_exports pin openblas
+  - openblas-dev
   - numpy
   - cysignals
   - memory-allocator
