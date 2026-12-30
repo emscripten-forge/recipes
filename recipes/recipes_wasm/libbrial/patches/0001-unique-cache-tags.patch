@@ -1,0 +1,47 @@
+--- a/libbrial/include/polybori/cache/CCacheManagement.h
++++ b/libbrial/include/polybori/cache/CCacheManagement.h
+@@ -321,7 +321,13 @@
+ private:
+   /// Define unique static function, as marker for Cudd cache
+   static node_type cache_dummy(typename base::internal_manager_type,node_type){ // LCOV_EXCL_LINE
+-    return NULL; // LCOV_EXCL_LINE
++    // Return the address of a per-instantiation static object rather than
++    // NULL, so that identical code folding (e.g. Binaryen's
++    // duplicate-function-elimination in wasm-opt -O2) cannot merge the dummy
++    // functions of different cache types into a single address.  The
++    // function is never called; only its address is used as a cache tag.
++    static char unique_tag;
++    return reinterpret_cast<node_type>(&unique_tag); // LCOV_EXCL_LINE
+   }
+ };
+ 
+@@ -376,7 +382,10 @@
+   /// Define unique static function, as marker for Cudd cache
+   static node_type cache_dummy(typename base::internal_manager_type,  // LCOV_EXCL_LINE
+                                node_type, node_type){ // LCOV_EXCL_LINE
+-    return NULL;  // LCOV_EXCL_LINE
++    // See the unary variant above for why we return a per-instantiation
++    // static address instead of NULL.
++    static char unique_tag;
++    return reinterpret_cast<node_type>(&unique_tag);  // LCOV_EXCL_LINE
+   }
+ };
+ 
+--- a/libbrial/src/pbori_routines.cc
++++ b/libbrial/src/pbori_routines.cc
+@@ -22,7 +22,14 @@
+ 
+ // dummy for cuddcache
+ DdNode* 
+-pboriCuddZddUnionXor__(DdManager *, DdNode *, DdNode *){ return NULL; } // LCOV_EXCL_LINE
++pboriCuddZddUnionXor__(DdManager *, DdNode *, DdNode *) {
++  // Return the address of a static object rather than NULL, so that
++  // identical code folding does not merge this cache tag with the
++  // CCacheManBase::cache_dummy functions.  The function is never called;
++  // only its address is used as a cache tag.
++  static char unique_tag;
++  return reinterpret_cast<DdNode*>(&unique_tag); // LCOV_EXCL_LINE
++}
+ 
+ END_NAMESPACE_PBORI
+ 
