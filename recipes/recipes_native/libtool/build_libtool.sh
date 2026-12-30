@@ -33,7 +33,7 @@ touch aclocal.m4 configure config-h.in \
   gnulib-tests/Makefile.in Makefile.in \
   libltdl/aclocal.m4 libltdl/configure libltdl/config-h.in libltdl/Makefile.in
 
-./configure --prefix="${PREFIX}"
+./configure --prefix="${PREFIX}" --disable-ltdl-install
 
 make -j"${CPU_COUNT:-2}"
 make install
