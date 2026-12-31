@@ -8,7 +8,7 @@ source:
   target_directory: web
 
 build:
-  number: 4
+  number: 5
 
 outputs:
 #==============================================================================#
@@ -30,7 +30,7 @@ outputs:
     script: build.sh
 
 #==============================================================================#
-# libgap and its headers, the GAP root library and the installed helper
+# Static libgap and its headers, the GAP root library and the installed helper
 # programs; this is what packages such as passagemath-gap build against.
 - package:
     name: gap-static
@@ -43,7 +43,9 @@ outputs:
       - bin/gap
       - bin/gac
       - include/**
-      - lib/**
+      - lib/libgap.a
+      - lib/gap/**
+      - lib/pkgconfig/**
       - share/**
   requirements:
     host:
@@ -56,12 +58,40 @@ outputs:
   - package_contents:
       files:
       - lib/libgap.a
-      - lib/libgap.so
       - include/gap/gap.h
       - lib/gap/sysinfo.gap
       - share/gap/lib/init.g
       - bin/gap
       - bin/gac
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+# Shared libgap side module for the Python extension modules of
+# passagemath-gap
+- package:
+    name: libgap
+    version: ${{ version }}
+  inherit: gap-build
+  build:
+    script: echo "nothing to do here, we take all content from the gap-build package"
+    files:
+      include:
+      - lib/libgap.so
+  requirements:
+    run_exports:
+    - ${{ pin_subpackage('libgap', upper_bound='x') }}
+    - ${{ pin_subpackage('gap-static', exact=True) }}
+    ignore_run_exports:
+      by_name:
+      - gmp-static
+      - zlib-static
+  tests:
+  - package_contents:
+      files:
+      - lib/libgap.so
   - script: generic-testing
     requirements:
       build:
