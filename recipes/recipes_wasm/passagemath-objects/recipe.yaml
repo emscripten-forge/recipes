@@ -10,8 +10,14 @@ source:
   sha256: b5d06bd759165e1c32589cb72df9cf949472133d9bf1cb8153611704658e9ede
 
 build:
-  script: ${{ PYTHON }} -m pip install .
-  number: 0
+  script: |
+    # GAP's GASMAN calls emscripten_scan_registers(), which suspends through
+    # Asyncify.  Every side module on the call stack at that point must be
+    # asyncify-instrumented, and its calls into other modules must be marked
+    # as potentially suspending.
+    export EMCC_CFLAGS="${EMCC_CFLAGS} -sASYNCIFY=1 -sASYNCIFY_IMPORTS=env.*"
+    ${{ PYTHON }} -m pip install .
+  number: 1
 
 requirements:
   build:
