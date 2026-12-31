@@ -8,7 +8,7 @@ source:
   target_directory: web
 
 build:
-  number: 6
+  number: 7
 
 outputs:
 #==============================================================================#
@@ -40,7 +40,7 @@ outputs:
     script: echo "nothing to do here, we take all content from the gap-build package"
     files:
       include:
-      - lib/gap/**
+      - lib/gap/pkg/**
       - share/gap/**
   requirements:
     ignore_run_exports:
@@ -51,13 +51,35 @@ outputs:
   # plain data files, no generic-testing
   - package_contents:
       files:
-      - lib/gap/sysinfo.gap
       - lib/gap/pkg/primgrp/PackageInfo.g
       - share/gap/lib/init.g
 
 #==============================================================================#
-# Static libgap and its headers, pkg-config files and installed helper
-# programs; this is what packages such as passagemath-gap build against.
+# Headers, pkg-config file and build information for libgap
+- package:
+    name: gap-dev
+    version: ${{ version }}
+  inherit: gap-build
+  build:
+    script: echo "nothing to do here, we take all content from the gap-build package"
+    files:
+      include:
+      - include/**
+      - lib/pkgconfig/**
+      - lib/gap/sysinfo.gap
+  tests:
+  - package_contents:
+      files:
+      - include/gap/gap.h
+      - lib/pkgconfig/libgap.pc
+      - lib/gap/sysinfo.gap
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+# Static libgap and the installed helper programs
 - package:
     name: gap-static
     version: ${{ version }}
@@ -68,9 +90,7 @@ outputs:
       include:
       - bin/gap
       - bin/gac
-      - include/**
       - lib/libgap.a
-      - lib/pkgconfig/**
   requirements:
     host:
     - gmp-static
@@ -79,14 +99,13 @@ outputs:
     - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
     - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
     - ${{ pin_subpackage('gap-data', exact=True) }}
+    - ${{ pin_subpackage('gap-dev', exact=True) }}
     run_exports:
     - ${{ pin_subpackage('gap-data', exact=True) }}
   tests:
   - package_contents:
       files:
       - lib/libgap.a
-      - include/gap/gap.h
-      - lib/pkgconfig/libgap.pc
       - bin/gap
       - bin/gac
   - script: generic-testing
@@ -109,6 +128,8 @@ outputs:
   requirements:
     run:
     - ${{ pin_subpackage('gap-data', exact=True) }}
+    run_constraints:
+    - ${{ pin_subpackage('gap-dev', exact=True) }}
     run_exports:
     - ${{ pin_subpackage('libgap', upper_bound='x') }}
     - ${{ pin_subpackage('gap-data', exact=True) }}
