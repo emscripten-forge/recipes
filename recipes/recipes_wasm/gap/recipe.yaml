@@ -8,7 +8,7 @@ source:
   target_directory: web
 
 build:
-  number: 5
+  number: 6
 
 outputs:
 #==============================================================================#
@@ -30,7 +30,33 @@ outputs:
     script: build.sh
 
 #==============================================================================#
-# Static libgap and its headers, the GAP root library and the installed helper
+# GAP root library and packages, read at runtime by libgap and by the
+# installed GAP programs
+- package:
+    name: gap-data
+    version: ${{ version }}
+  inherit: gap-build
+  build:
+    script: echo "nothing to do here, we take all content from the gap-build package"
+    files:
+      include:
+      - lib/gap/**
+      - share/gap/**
+  requirements:
+    ignore_run_exports:
+      by_name:
+      - gmp-static
+      - zlib-static
+  tests:
+  # plain data files, no generic-testing
+  - package_contents:
+      files:
+      - lib/gap/sysinfo.gap
+      - lib/gap/pkg/primgrp/PackageInfo.g
+      - share/gap/lib/init.g
+
+#==============================================================================#
+# Static libgap and its headers, pkg-config files and installed helper
 # programs; this is what packages such as passagemath-gap build against.
 - package:
     name: gap-static
@@ -44,9 +70,7 @@ outputs:
       - bin/gac
       - include/**
       - lib/libgap.a
-      - lib/gap/**
       - lib/pkgconfig/**
-      - share/**
   requirements:
     host:
     - gmp-static
@@ -54,13 +78,15 @@ outputs:
     run:
     - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
     - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_subpackage('gap-data', exact=True) }}
+    run_exports:
+    - ${{ pin_subpackage('gap-data', exact=True) }}
   tests:
   - package_contents:
       files:
       - lib/libgap.a
       - include/gap/gap.h
-      - lib/gap/sysinfo.gap
-      - share/gap/lib/init.g
+      - lib/pkgconfig/libgap.pc
       - bin/gap
       - bin/gac
   - script: generic-testing
@@ -81,9 +107,11 @@ outputs:
       include:
       - lib/libgap.so
   requirements:
+    run:
+    - ${{ pin_subpackage('gap-data', exact=True) }}
     run_exports:
     - ${{ pin_subpackage('libgap', upper_bound='x') }}
-    - ${{ pin_subpackage('gap-static', exact=True) }}
+    - ${{ pin_subpackage('gap-data', exact=True) }}
     ignore_run_exports:
       by_name:
       - gmp-static
