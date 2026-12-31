@@ -50,6 +50,11 @@ $PREFIX/lib/libpython$PY_VER.a;"
 
 
 
+# Enable Asyncify in the main kernel so dynamically linked side modules can
+# use emscripten_scan_registers() (GAP's GASMAN calls it during GC).
+# ASYNCIFY_IMPORTS=env.* marks calls from the main module into side modules
+# (such as libxeus.so) as potentially suspending, and EXPORT_ALL exports the
+# Asyncify state globals and dynCall helpers that side modules import.
 # Configure step
 cmake ${CMAKE_ARGS} ..                                \
     -GNinja                                           \
@@ -57,7 +62,8 @@ cmake ${CMAKE_ARGS} ..                                \
     -DCMAKE_PREFIX_PATH=$PREFIX                       \
     -DCMAKE_INSTALL_PREFIX=$PREFIX                    \
     -DPYTHON_LIBRARIES="$PYTHON_LIBRARIES"            \
-    -DPYBIND11_PYTHON_VERSION=$PY_VER                 
+    -DPYBIND11_PYTHON_VERSION=$PY_VER                 \
+    -DCMAKE_EXE_LINKER_FLAGS="-sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=16mb -sASYNCIFY_IMPORTS=env.* -sEXPORT_ALL=1 --pre-js ${RECIPE_DIR}/pre.js --post-js ${RECIPE_DIR}/post.js"
 
 # Build step
 ninja
