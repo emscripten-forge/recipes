@@ -6,7 +6,7 @@ cd src
 
 emconfigure ./configure \
     CXX="em++" \
-    CXXFLAGS="-O2 -fwasm-exceptions -s WASM=1 -s NODERAWFS=1" \
+    CXXFLAGS="-O2 -fPIC -fwasm-exceptions -s WASM=1 -s NODERAWFS=1" \
     PREFIX="$PREFIX" \
     GMP_PREFIX="$PREFIX" \
     NTL_GMP_LIP=on \
@@ -39,3 +39,12 @@ emmake make -j8
 emmake make install
 
 emranlib "$PREFIX/lib/libntl.a"
+
+# Link the shared library from the static archive.  NTL's own SHARED=on
+# support requires its bundled libtool and installs a versioned libntl.so.*
+# shared library with symlinks, which emscripten-forge does not allow.
+em++ -shared -fPIC -fwasm-exceptions \
+    -Wl,--whole-archive "$PREFIX/lib/libntl.a" -Wl,--no-whole-archive \
+    -L"$PREFIX/lib" -lgmp -lm \
+    -Wl,-rpath,/lib \
+    -o "$PREFIX/lib/libntl.so"
