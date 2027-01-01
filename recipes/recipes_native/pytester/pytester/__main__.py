@@ -30,7 +30,21 @@ def main():
         "--mode", choices=("worker", "worker-preloaded", "main"),
         help="Run one mode instead of all three (worker disables preloading).",
     )
+    parser.add_argument(
+        "--browser-channel",
+        help="Playwright Chromium channel, such as chrome or chromium.",
+    )
+    parser.add_argument(
+        "--browser-arg", action="append", default=[],
+        help="Extra browser argument, repeatable (use --browser-arg=--flag).",
+    )
+    parser.add_argument(
+        "--async-script", type=Path, metavar="FILE",
+        help="Run a script and await its main() instead of running pytest.",
+    )
     args = parser.parse_args()
+    if args.async_script is not None and not args.async_script.is_file():
+        parser.error(f"Async script does not exist: {args.async_script}")
     print("Running the main function")
     # get the conda env from the env var "PREFIX"
     prefix = os.environ["PREFIX"]
@@ -65,6 +79,8 @@ def main():
     # copy all test files to the "tests" dir
     for test_file in test_files:
         shutil.copy(test_file, tests_dir)
+    if args.async_script is not None:
+        shutil.copy(args.async_script, tests_dir / args.async_script.name)
     
 
 
@@ -105,12 +121,17 @@ def main():
             "================================================================================"
         )
         try:
+            backend_kwargs = backend_kwargs_factory()
+            if args.browser_channel is not None:
+                backend_kwargs["channel"] = args.browser_channel
+            if args.browser_arg:
+                backend_kwargs["args"] = args.browser_arg
             run(
                 conda_env=prefix,
                 relocate_prefix="/",
                 backend_type=backend_type,
-                script="main.py",
-                async_main=False,
+                script=args.async_script.name if args.async_script is not None else "main.py",
+                async_main=args.async_script is not None,
                 mounts=[
                     (MAIN_MOUNT_DIR, virtual_work_dir),
                     (Path(tests_dir).resolve(), virtual_work_dir),
@@ -121,7 +142,7 @@ def main():
                 cache_dir=None,
                 use_cache=False,
                 host_work_dir=None,
-                backend_kwargs=backend_kwargs_factory(),
+                backend_kwargs=backend_kwargs,
             )
         except Exception as e:
             print(f"Test  backend : {backend_type}, preload_shared_libs: {preload_shared_libs} FAILED {e}")

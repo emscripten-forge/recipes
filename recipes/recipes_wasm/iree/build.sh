@@ -83,7 +83,7 @@ emmake ninja -C build -j${CPU_COUNT:-4} \
     iree_compiler_API_SharedImpl IREECompilerPythonModules \
     IREECompilerBuildPythonModules iree_runtime_bindings_python_PyExtRt
 
-for component in IREECompilerPythonModules IREECompilerBuildPythonModules IreePythonPackage-runtime; do
+for component in IREECompilerPythonModules IreePythonPackage-runtime; do
     command cmake --install build --component "$component" --prefix "${SRC_DIR}/build/install"
 done
 
