@@ -1,6 +1,12 @@
 #!/bin/bash
 set -e
 
+# Keep DWARF/name sections in the link: the conda emscripten activation sets
+# -g0, which strips the wasm name section in wasm-ld, and the
+# BINARYEN_EXTRA_PASSES=--spill-pointers pass cannot find __stack_pointer
+# without it.
+export EMCC_CFLAGS="${EMCC_CFLAGS//-g0/-g}"
+
 cd "${SRC_DIR}"
 
 DATA_DIR="${PREFIX}/share/fricas0-data"
@@ -42,15 +48,16 @@ BUILD_ARCH="${BUILD:-$(${CC_FOR_BUILD:-gcc} -dumpmachine 2>/dev/null \
 
 export USER_LDFLAGS="-sTOTAL_STACK=32mb -s INITIAL_HEAP=512mb -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=4gb -s FORCE_FILESYSTEM=1"
 
+cross_config="${SRC_DIR}/src/util/${HOST}.cross_config"
+
 emconfigure ./configure \
   --host="${HOST}" \
   --build="${BUILD_ARCH}" \
-  --with-cross-config="${SRC_DIR}/src/util/wasm32-unknown-emscripten.cross_config" \
+  --with-cross-config="${cross_config}" \
   --prefix="${PREFIX}" \
   --disable-shared \
   --with-tcp=no \
   --with-cmp=no \
-  --with-libffi-prefix="${PREFIX}" \
   --with-libgc-prefix="${PREFIX}" \
   --with-gmp-prefix="${PREFIX}" \
   CPPFLAGS="-I${PREFIX}/include" \
@@ -68,4 +75,4 @@ python3 "${EMSCRIPTEN_DIR}/tools/file_packager.py" \
   --preload "${SRC_DIR}/fricas0-data@/fricas0-data" \
   --js-output="${PREFIX}/bin/fricas0/ecl.data.js"
 
-cp -r "web"/* "${PREFIX}/bin/fricas0/"
+cp -r "${SRC_DIR}/web"/* "${PREFIX}/bin/fricas0/"
