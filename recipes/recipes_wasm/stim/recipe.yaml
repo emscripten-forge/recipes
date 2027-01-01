@@ -1,0 +1,69 @@
+context:
+  name: stim
+  version: 1.16.0
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.io/packages/source/s/stim/stim-${{ version }}.tar.gz
+  sha256: 9092a996429dcf616d8d4ca01fec886b7b310caf9425a39fcfe499005636bd52
+  patches:
+  - patches/0001-skip-cpuid-on-emscripten.patch
+
+build:
+  number: 0
+  script: ${PYTHON} -m pip install . ${PIP_ARGS}
+  files:
+    exclude:
+    - '**/__pycache__/**'
+    - '**/*.pyc'
+  python:
+    skip_pyc_compilation:
+    - '**/*.py'
+
+requirements:
+  build:
+  - pip
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("cxx") }}
+  - setuptools
+  host:
+  - python-dev
+  - python
+  - pybind11 <3
+  run:
+  - python
+  - numpy
+
+tests:
+- script: pytester
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+  files:
+    recipe:
+    - test_stim.py
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  homepage: https://github.com/quantumlib/Stim
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: A fast simulator for quantum stabilizer circuits.
+  description: |
+    Stim is a fast simulator for quantum stabilizer circuits, used to study
+    quantum error correction. It samples circuits with noise, builds detector
+    error models, and simulates Clifford tableaus.
+  documentation: https://github.com/quantumlib/Stim/blob/main/doc/getting_started.ipynb
+  repository: https://github.com/quantumlib/Stim
+
+extra:
+  recipe-maintainers:
+  - arjxn-py
