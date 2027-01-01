@@ -96,5 +96,6 @@ export CMAKE_ARGS="${CMAKE_ARGS} \
 
   # we need to replace this with if False: because otherwise we run into issues:
   # * just replacing _sys.platform  with a smth else fails at other places...
+  CTYPES_INIT_FILE=$BUILD_PREFIX/lib/python$PY_VER/ctypes/__init__.py
   sed 's/_sys.platform == "darwin"/False/g' "$CTYPES_INIT_FILE" > "$CTYPES_INIT_FILE.tmp" && mv "$CTYPES_INIT_FILE.tmp" "$CTYPES_INIT_FILE"
 fi
