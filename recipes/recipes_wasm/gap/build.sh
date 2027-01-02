@@ -2,8 +2,13 @@
 
 set -eux
 
-unset EXCEPTION_HANDLING_FLAGS
-unset EMCC_CFLAGS
+# Keep the standard emscripten-forge EMCC_CFLAGS/EXCEPTION_HANDLING_FLAGS:
+# they include "-fwasm-exceptions -sSUPPORT_LONGJMP=wasm", which is what the
+# JupyterLite wasm-exceptions main kernel uses.  Compiling GAP/libgap with the
+# default legacy JS-exception longjmp instead makes its objects reference
+# invoke_* helpers (e.g. invoke_viii), which the main kernel does not provide,
+# so loading sage.libs.gap.libgap (or permgroup) fails with "Dynamic linking
+# error: cannot resolve symbol invoke_viii".
 BASEDIR="$(pwd)"
 
 if ! command -v emmake &> /dev/null; then
@@ -96,11 +101,47 @@ emmake make bootstrap-pkg-full
 # Copy in files from native_build
 cp native-build/build/c_*.c native-build/build/ffdata.* src/
 
+# Emscripten configure finds no readline, so BINDKEYSTOGAPHANDLER and
+# READLINEINITLINE are not defined, but lib/cmdledit.g calls them while
+# lib/init.g is read.  Guard them with stubs.
+python3 - <<'GAPEOF'
+path = "lib/cmdledit.g"
+with open(path) as f:
+    text = f.read()
+guard = '''if not IsBound(BINDKEYSTOGAPHANDLER) then
+  BindGlobal("BINDKEYSTOGAPHANDLER", function(x) return false; end);
+  BindGlobal("BINDKEYSTOMACRO", function(x,y) return false; end);
+  BindGlobal("READLINEINITLINE", function(x) return false; end);
+fi;
+'''
+if "IsBound(BINDKEYSTOGAPHANDLER)" not in text:
+    with open(path, "w") as f:
+        f.write(guard + text)
+GAPEOF
+
 # The EXEEXT is usually for windows, but here it lets us set GAP's extension,
 # so emcc emits gap.js + gap.wasm (the html page comes from gap-web-assets;
 # emitting gap.html would run emcc's html minifier, which is broken in emsdk 6x).
 emmake make -j${CPU_COUNT} LDFLAGS="-lidbfs.js -lworkerfs.js -s ASYNCIFY=1 -sASYNCIFY_STACK_SIZE=16mb -sTOTAL_STACK=32mb -sINITIAL_MEMORY=2048mb -O2" EXEEXT=".js"
 emmake make install-bin install-gaproot install-sysinfo install-headers install-libgap
+
+# Install the GAP packages that GAP requires at startup (the packages listed in
+# lib/system.g) into the GAP root path searched by Sage (lib/gap).
+mkdir -p "${PREFIX}/lib/gap/pkg"
+for pkg in gapdoc primgrp smallgrp transgrp; do
+    cp -a "${SRC_DIR}/pkg/${pkg}" "${PREFIX}/lib/gap/pkg/"
+done
+
+# Build a shared libgap side module from the static library.  Linking all
+# passagemath-gap extension modules against a single shared libgap.so (instead
+# of statically embedding libgap.a into each of them) avoids duplicate GAP
+# copies whose globals Emscripten's dynamic linker cannot unify, and lets the
+# extension modules share the Asyncify instrumentation that GASMAN needs for
+# its emscripten_scan_registers() call during garbage collection.
+emcc -O2 -g0 -fPIC -msimd128 -sSUPPORT_LONGJMP=wasm -fwasm-exceptions \
+    -shared -sSIDE_MODULE=1 -sASYNCIFY=1 -sASYNCIFY_IMPORTS=env.* \
+    -Wl,--whole-archive "${PREFIX}/lib/libgap.a" -Wl,--no-whole-archive \
+    -L"${PREFIX}/lib" -lgmp -lz -o "${PREFIX}/lib/libgap.so"
 
 mkdir -p "${PREFIX}/bin/gapwasm"
 

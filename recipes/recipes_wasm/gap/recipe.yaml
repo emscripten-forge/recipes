@@ -1,10 +1,6 @@
 context:
   version: 4.16.1
 
-package:
-  name: gap-static
-  version: ${{ version }}
-
 source:
 - url: https://github.com/gap-system/gap/archive/refs/tags/v${{ version }}.tar.gz
   sha256: f53615fbdf6bd6e90520b36fad05890c8a6cfb848de81630cc69022fbd297d2f
@@ -12,36 +8,178 @@ source:
   target_directory: web
 
 build:
-  number: 1
-  script: build.sh
+  number: 8
 
-requirements:
-  build:
-  - autoconf
-  - automake
-  - libtool
-  - make
-  - python
-  - ${{ compiler('c') }}
-  - ${{ compiler('cxx') }}
-  host:
-  - gmp-static
-  - zlib-static
-  run:
-  - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
-  - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
-
-tests:
-- package_contents:
-    files:
-    - lib/libgap.a
-    - include/gap/gap.h
-    - bin/gapwasm/gap.js
-    - bin/gapwasm/gap.wasm
-- script: generic-testing
+outputs:
+#==============================================================================#
+- staging:
+    name: gap-build
   requirements:
     build:
-    - generic-testing
+    - autoconf
+    - automake
+    - libtool
+    - make
+    - python
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    host:
+    - gmp-static
+    - zlib-static
+  build:
+    script: build.sh
+
+#==============================================================================#
+# GAP root library and packages, read at runtime by libgap and by the
+# installed GAP programs
+- package:
+    name: gap-data
+    version: ${{ version }}
+  inherit: gap-build
+  build:
+    script: echo "nothing to do here, we take all content from the gap-build package"
+    files:
+      include:
+      - lib/gap/pkg/**
+      - share/gap/**
+  requirements:
+    ignore_run_exports:
+      by_name:
+      - gmp-static
+      - zlib-static
+  tests:
+  # plain data files, no generic-testing
+  - package_contents:
+      files:
+      - lib/gap/pkg/primgrp/PackageInfo.g
+      - share/gap/lib/init.g
+
+#==============================================================================#
+# Headers, pkg-config file and build information for libgap
+- package:
+    name: gap-dev
+    version: ${{ version }}
+  inherit: gap-build
+  build:
+    script: echo "nothing to do here, we take all content from the gap-build package"
+    files:
+      include:
+      - include/**
+      - lib/pkgconfig/**
+      - lib/gap/sysinfo.gap
+  tests:
+  - package_contents:
+      files:
+      - include/gap/gap.h
+      - lib/pkgconfig/libgap.pc
+      - lib/gap/sysinfo.gap
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+# Static libgap and the installed helper programs
+- package:
+    name: gap-static
+    version: ${{ version }}
+  inherit: gap-build
+  build:
+    script: echo "nothing to do here, we take all content from the gap-build package"
+    files:
+      include:
+      - bin/gap
+      - bin/gac
+      - lib/libgap.a
+  requirements:
+    host:
+    - gmp-static
+    - zlib-static
+    run:
+    - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
+    - ${{ pin_compatible('zlib-static', lower_bound='x.x', upper_bound='x.x') }}
+    - ${{ pin_subpackage('gap-data', exact=True) }}
+    - ${{ pin_subpackage('gap-dev', exact=True) }}
+    run_exports:
+    - ${{ pin_subpackage('gap-data', exact=True) }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libgap.a
+      - bin/gap
+      - bin/gac
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+# Shared libgap side module for the Python extension modules of
+# passagemath-gap
+- package:
+    name: gap
+    version: ${{ version }}
+  inherit: gap-build
+  build:
+    script: echo "nothing to do here, we take all content from the gap-build package"
+    files:
+      include:
+      - lib/libgap.so
+  requirements:
+    run:
+    - ${{ pin_subpackage('gap-data', exact=True) }}
+    run_constraints:
+    - ${{ pin_subpackage('gap-dev', exact=True) }}
+    run_exports:
+    - ${{ pin_subpackage('gap', upper_bound='x') }}
+    - ${{ pin_subpackage('gap-data', exact=True) }}
+    ignore_run_exports:
+      by_name:
+      - gmp-static
+      - zlib-static
+  tests:
+  - package_contents:
+      files:
+      - lib/libgap.so
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
+
+#==============================================================================#
+# The standalone GAP WebAssembly application: gap.js/gap.wasm, the packed
+# GAP library files (gap.data.gz + gap.data.js/metadata) and the browser
+# assets from gap-web-assets in bin/gapwasm.  This bundle is web-only and
+# (in particular) carries the ~570 MB gap.data.gz; it is not needed by
+# libgap consumers, so it lives in its own package.
+- package:
+    name: gap-wasm
+    version: ${{ version }}
+  inherit: gap-build
+  build:
+    script: echo "nothing to do here, we take all content from the gap-build package"
+    files:
+      include:
+      - bin/gapwasm/**
+  requirements:
+    ignore_run_exports:
+      by_name:
+      - gmp-static
+      - zlib-static
+  tests:
+  - package_contents:
+      files:
+      - bin/gapwasm/gap.js
+      - bin/gapwasm/gap.wasm
+      - bin/gapwasm/gap.data.js
+      - bin/gapwasm/gap.data.js.metadata
+      - bin/gapwasm/gap.data.gz
+      - bin/gapwasm/gap.html
+      - bin/gapwasm/gap-worker.js
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 about:
   homepage: https://www.gap-system.org/

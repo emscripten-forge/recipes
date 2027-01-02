@@ -11,8 +11,14 @@ source:
 
 build:
   script: |
+    # GAP's GASMAN calls emscripten_scan_registers(), which suspends via
+    # Asyncify.  The side modules must also be instrumented with ASYNCIFY so
+    # that the call stack can be unwound and rewound at that call, and their
+    # calls into other modules (shared libgap.so, main module) must be
+    # marked as potentially suspending.
+    export EMCC_CFLAGS="${EMCC_CFLAGS} -sASYNCIFY=1 -sASYNCIFY_IMPORTS=env.*"
     ${{ PYTHON }} -m pip install .
-  number: 0
+  number: 5
 
 requirements:
   build:
@@ -37,7 +43,8 @@ requirements:
   - gmp-static
   - mpfr-static
   - mpc-static
-  - gap-static
+  - gap
+  - gap-dev
   - gmpy2
   - numpy
   - cysignals
@@ -46,7 +53,6 @@ requirements:
   - passagemath-modules
   run:
   - python
-  - ${{ pin_compatible('gap-static', lower_bound='x.x', upper_bound='x.x') }}
   - gmpy2
   - cysignals
   - memory-allocator
