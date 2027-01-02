@@ -1,15 +1,16 @@
 #!/bin/bash
 
-# Get an updated config.sub and config.guess
-cp $BUILD_PREFIX/share/gnuconfig/config.* . || true
+libtoolize -f -c -i
+autoreconf -fi
 
 emconfigure ./configure \
     CFLAGS="$CFLAGS -fPIC" \
     --prefix=$PREFIX \
-    --with-gmp=$PREFIX \
-    --with-mpfr=$PREFIX \
+    --with-gmp-include=$PREFIX/include \
+    --with-mpfr-include=$PREFIX/include \
     --disable-dependency-tracking \
-    --disable-shared \
+    --enable-shared \
+    --enable-static \
     --host="${HOST}" \
     --disable-assembly \
     --disable-pthread
