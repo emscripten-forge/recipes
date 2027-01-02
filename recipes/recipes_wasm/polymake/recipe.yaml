@@ -2,10 +2,6 @@ context:
   name: polymake
   version: "4.15"
 
-package:
-  name: ${{ name }}-static
-  version: ${{ version }}
-
 source:
   # The "minimal" tarball omits the vendored copies of cddlib, lrslib, nauty and
   # libnormaliz, which this recipe takes from the channel instead.  It still
@@ -36,50 +32,72 @@ source:
     target_directory: web
 
 build:
-  number: 0
-  script: build.sh
+  number: 2
 
-requirements:
+outputs:
+# Static libraries, headers, the polymake-config helper, and the statically
+# linked Node program.  This staging output builds both flavours of the
+# library once.
+- staging:
+    name: polymake-build
+  requirements:
+    build:
+      - ${{ compiler('c') }}
+      - ${{ compiler('cxx') }}
+      - make
+      - ninja
+      - pkg-config
+      # Drives configure.pl, ExtUtils::xsubpp and the ninja target generator on the
+      # build machine.  polymake's configure refuses to run under perl >= 5.44, and
+      # the emscripten perl (5.44, and a wasm binary besides) cannot run here at all.
+      - perl >=5.16,<5.42
+      # runs the configuration test programs emcc produces
+      - nodejs
+      - python
+    host:
+      - libperl-static
+      - gmp-static
+      - mpfr-static
+      - libboost-headers
+      - libflint-static
+      - bliss-static
+      - cddlib-static
+      - lrslib-static
+      - normaliz-static
+      - cocoalib-static
+      - nauty-static
+      - ppl-static
+      - libsingular-static
+      # Singular's LIB tree (share/singular) is packed into the WASM filesystem image.
+      - singular-data
+      # SCIP's SoPlex LP interface is compiled into libscip.a, so soplex and zlib have to
+      # be linked alongside it.
+      - scip-static
+      - soplex-static
+      - zlib-static
+      - ntl-static
+      - mathicgb
+      - mathic-static
+      - memtailor-static
+      - libeantic-static
   build:
-    - ${{ compiler('c') }}
-    - ${{ compiler('cxx') }}
-    - make
-    - ninja
-    - pkg-config
-    # Drives configure.pl, ExtUtils::xsubpp and the ninja target generator on the
-    # build machine.  polymake's configure refuses to run under perl >= 5.44, and
-    # the emscripten perl (5.44, and a wasm binary besides) cannot run here at all.
-    - perl >=5.16,<5.42
-    # runs the configuration test programs emcc produces
-    - nodejs
-    - python
-  host:
-    - libperl-static
-    - gmp-static
-    - mpfr-static
-    - libboost-headers
-    - libflint-static
-    - bliss-static
-    - cddlib-static
-    - lrslib-static
-    - normaliz-static
-    - cocoalib-static
-    - nauty-static
-    - ppl-static
-    - libsingular-static
-    # Singular's LIB tree (share/singular) is packed into the WASM filesystem image.
-    - singular-data
-    # SCIP's SoPlex LP interface is compiled into libscip.a, so soplex and zlib have to
-    # be linked alongside it.
-    - scip-static
-    - soplex-static
-    - zlib-static
-    - ntl-static
-    - mathicgb
-    - mathic-static
-    - memtailor-static
-    - libeantic-static
-  run:
+    script: build.sh
+
+#==============================================================================#
+
+- package:
+    name: ${{ name }}-static
+    version: ${{ version }}
+  inherit: polymake-build
+  build:
+    files:
+      include:
+      - bin/**
+      - include/**
+      - lib/libpolymake.a
+      - lib/libpolymake-core.a
+  requirements:
+    run:
     - ${{ pin_compatible('libperl-static', lower_bound='x.x', upper_bound='x.x') }}
     - ${{ pin_compatible('gmp-static', lower_bound='x', upper_bound='x') }}
     - ${{ pin_compatible('mpfr-static', lower_bound='x', upper_bound='x') }}
@@ -100,31 +118,59 @@ requirements:
     - ${{ pin_compatible('mathic-static', lower_bound='x.x', upper_bound='x.x') }}
     - ${{ pin_compatible('memtailor-static', lower_bound='x.x', upper_bound='x.x') }}
     - ${{ pin_compatible('libeantic-static', lower_bound='x.x', upper_bound='x.x') }}
-
-
-tests:
+  tests:
   - package_contents:
       files:
-        - bin/polymake-wasm/polymake.js
-        - bin/polymake-wasm/polymake.wasm
-        - bin/polymake-wasm/polymake.data
-        - bin/polymake-wasm/polymake.data.js
-        - lib/libpolymake.a
-        - lib/libpolymake-core.a
-        - include/polymake/Main.h
-        - include/polymake/Polynomial.h
-        - share/polymake/perllib/Polymake.pm
+      - bin/polymake-wasm/polymake.js
+      - bin/polymake-wasm/polymake.wasm
+      - bin/polymake-wasm/polymake.data
+      - bin/polymake-wasm/polymake.data.js
+      - lib/libpolymake.a
+      - lib/libpolymake-core.a
+      - include/polymake/Main.h
+      - include/polymake/Polynomial.h
   - script: node test_polymake.js $PREFIX/bin/polymake-wasm
     requirements:
       build:
-        - nodejs
+      - nodejs
     files:
       recipe:
-        - test_polymake.js
+      - test_polymake.js
   - script: generic-testing
     requirements:
       build:
-        - generic-testing
+      - generic-testing
+
+#==============================================================================#
+
+# Shared Emscripten side module for embedders such as passagemath-polymake,
+# together with the application rules and configuration it reads at runtime.
+# perl-data and singular-data reach this package as run exports of the staging
+# host dependencies libperl-static and libsingular-static.
+- package:
+    name: ${{ name }}
+    version: ${{ version }}
+  inherit: polymake-build
+  build:
+    files:
+      include:
+      - lib/libpolymake-wasm.so
+      - lib/polymake/**
+      - share/polymake/**
+      - share/licenses/**
+  requirements:
+    run_exports:
+    - ${{ pin_subpackage('polymake', upper_bound='x.x') }}
+  tests:
+  - package_contents:
+      files:
+      - lib/libpolymake-wasm.so
+      - lib/polymake/config.ninja
+      - share/polymake/perllib/Polymake.pm
+  - script: generic-testing
+    requirements:
+      build:
+      - generic-testing
 
 about:
   homepage: https://polymake.org/

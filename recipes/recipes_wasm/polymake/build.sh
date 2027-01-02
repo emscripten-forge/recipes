@@ -281,6 +281,7 @@ rm -rf "${PACK_RESTORE_DIR}"
 
 # Recreate the target Perl search path inside the mounted WASM filesystem.
 WASM_PERL5LIB=""
+WASM_ROOT_PERL5LIB=""
 perl_json_reachable=""
 for perl_libdir in "$(target_perl_cfg sitearch)" "$(target_perl_cfg sitelib)" \
                    "${TARGET_PERL_ARCHLIB}" "${TARGET_PERL_PRIVLIB}"; do
@@ -289,7 +290,9 @@ for perl_libdir in "$(target_perl_cfg sitearch)" "$(target_perl_cfg sitelib)" \
         *) continue ;;
     esac
     [ -f "${perl_libdir}/JSON.pm" ] && perl_json_reachable=1
-    WASM_PERL5LIB="${WASM_PERL5LIB}${WASM_PERL5LIB:+:}/polymake/perl5/${perl_libdir#${PREFIX}/lib/perl5/}"
+    PERL5LIB_TAIL="${perl_libdir#${PREFIX}/lib/perl5/}"
+    WASM_PERL5LIB="${WASM_PERL5LIB}${WASM_PERL5LIB:+:}/polymake/perl5/${PERL5LIB_TAIL}"
+    WASM_ROOT_PERL5LIB="${WASM_ROOT_PERL5LIB}${WASM_ROOT_PERL5LIB:+:}/lib/perl5/${PERL5LIB_TAIL}"
 done
 
 em++ -c "${RECIPE_DIR}/polymake_wasm_main.cc" -o polymake_wasm_main.o \
@@ -314,6 +317,51 @@ em++ -o "${PREFIX}/bin/polymake-wasm/polymake.js" \
     ${TOP_LIBS} \
     "${EM_LINK_FLAGS[@]}"
 
+# Link the same core, application modules, embedded Perl and static
+# dependencies into an Emscripten side module.  Embedders such as
+# passagemath-polymake load this library from the Python runtime, where the conda
+# packages are unpacked at the filesystem root (/share/polymake, /lib/polymake,
+# /lib/perl5, /share/singular), and call the C API defined in
+# polymake_wasm_main.cc.  The module must not link libc++/libc++abi or the other
+# system libraries: those are provided by the Python runtime main module.
+emcc -fPIC -c "${RECIPE_DIR}/polymake_wasm_stubs.c" -o "${SRC_DIR}/polymake_wasm_stubs_shared.o" \
+    ${EM_TARGET_FLAGS} -DPOLYMAKE_WASM_SINGULAR_DIR='"/share/singular"'
+
+em++ -c "${RECIPE_DIR}/polymake_wasm_main.cc" -o "${SRC_DIR}/polymake_wasm_lib.o" \
+    -fPIC -std=c++14 -DPOLYMAKE_DEBUG=0 -DPOLYMAKE_WASM_LIBRARY \
+    -DPOLYMAKE_WASM_INSTALL_TOP='"/share/polymake"' \
+    -DPOLYMAKE_WASM_INSTALL_ARCH='"/lib/polymake"' \
+    -DPOLYMAKE_WASM_PERL5LIB="\"${WASM_ROOT_PERL5LIB}\"" \
+    ${POLYMAKE_CXXFLAGS} \
+    -I"${PREFIX}/include"
+
+SIDE_BUNDLED_LDFLAGS="$(printf '%s\n' "${BUNDLED_LDFLAGS}" | sed -E 's/-Wl,-rpath,[^ ]+//g')"
+SIDE_BUNDLED_LIBS="$(printf '%s\n' "${BUNDLED_LIBS}" | sed -E 's/(^| )-l(dl|pthread)( |$)/ /g')"
+SIDE_TOP_LIBS="$(printf '%s\n' "${TOP_LIBS}" \
+    | sed -E -e 's#(^| )[^ ]*polymake_wasm_stubs\.o( |$)# #g' \
+             -e 's/(^| )-lc[+][+]abi( |$)/ /g' \
+             -e 's/(^| )-lc[+][+]( |$)/ /g' \
+             -e 's/(^| )-l(dl|pthread)( |$)/ /g')"
+
+em++ -o "${PREFIX}/lib/libpolymake-wasm.so" \
+    "${SRC_DIR}/polymake_wasm_lib.o" \
+    -Wl,--whole-archive \
+    "${APP_ARCHIVES[@]}" \
+    "${CALLABLE_ARCHIVE}" \
+    -Wl,--no-whole-archive \
+    ${NESTED_ARCHIVES[@]+"${NESTED_ARCHIVES[@]}"} \
+    "${PERL_EXT_ARCHIVES[@]}" \
+    "${TARGET_PERL_CORE}/libperl.a" \
+    -L"${PREFIX}/lib" \
+    ${SIDE_BUNDLED_LDFLAGS} \
+    ${SIDE_BUNDLED_LIBS} \
+    ${SIDE_TOP_LIBS} \
+    "${SRC_DIR}/polymake_wasm_stubs_shared.o" \
+    -O2 ${EM_ARCH_FLAGS} \
+    -sSIDE_MODULE=2 \
+    "-sEXPORTED_FUNCTIONS=['_polymake_init','_polymake_execute','_polymake_last_stdout','_polymake_last_stderr','_polymake_last_error','_polymake_greeting','_polymake_complete','_polymake_complete_offset','_polymake_complete_append','_polymake_complete_count','_polymake_complete_item','_polymake_context_help','_polymake_context_help_count','_polymake_context_help_item']" \
+    -Wl,--allow-multiple-definition
+
 if [ "${CALLABLE_ARCHIVE}" != "${PREFIX}/lib/libpolymake.a" ]; then
     mv "${CALLABLE_ARCHIVE}" "${PREFIX}/lib/libpolymake.a"
 fi
@@ -324,7 +372,8 @@ find "${PREFIX}/lib" -maxdepth 1 \( -name 'libpolymake.so*' -o -name 'libpolymak
 # (and which this recipe's package_contents test expects).
 cp build/Opt/lib/libpolymake-core.a "${PREFIX}/lib/"
 
-LICENSE_DIR="${PREFIX}/share/licenses/${PKG_NAME}"
+# PKG_NAME is empty in the staging output that runs this script
+LICENSE_DIR="${PREFIX}/share/licenses/polymake"
 mkdir -p "${LICENSE_DIR}"
 install -Dm644 "${SRC_DIR}/COPYING" "${LICENSE_DIR}/COPYING"
 

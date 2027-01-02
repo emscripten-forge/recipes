@@ -1,0 +1,80 @@
+context:
+  version: 10.8.17
+
+package:
+  name: passagemath-polymake
+  version: ${{ version }}
+
+source:
+- url: https://pypi.org/packages/source/p/passagemath-polymake/passagemath_polymake-${{ version }}.tar.gz
+  sha256: 0e07b1258220965a36d0f1be247641605a732223ff66a9f88e6357e9afa71139
+  patches:
+  - patches/0001-Use-a-ctypes-binding-to-the-polymake-bridge-module-on.patch
+
+build:
+  number: 0
+  script: ${{ PYTHON }} -m pip install .
+
+requirements:
+  build:
+  - python
+  - crossenv >=1.2
+  - cross-python_${{ target_platform }}
+  - ${{ compiler("c") }}
+  - ${{ compiler("cxx") }}
+  - pip
+  - passagemath-setup
+  - passagemath-environment
+  - cython<3.3
+  - pkgconfig
+  - numpy
+  - passagemath-abi == ${{ version }}
+  host:
+  - python-dev
+  - python
+  - gmp-static
+  - mpfr-static
+  - mpc-static
+  - numpy
+  - passagemath-categories
+  - passagemath-environment
+  - polymake
+  run:
+  - python
+  - pexpect
+  - passagemath-categories
+  - passagemath-environment
+
+tests:
+- script: pytester
+  files:
+    recipe:
+    - test_passagemath_polymake.py
+  requirements:
+    build:
+    - pytester
+    run:
+    - pytester-run
+    - passagemath-repl
+
+- script: generic-testing
+  requirements:
+    build:
+    - generic-testing
+
+about:
+  license: GPL-2.0-or-later
+  license_file: README.rst
+  summary: 'passagemath: Polyhedral geometry with polymake'
+  description: |
+    Distribution of a part of the Sage library.
+    It provides an interface to polymake, a package for research in polyhedral
+    geometry and related fields.
+
+extra:
+  emscripten_tests:
+    python:
+      pytest_files:
+      - test_passagemath_polymake.py
+  recipe-maintainers:
+  - mkoeppe
